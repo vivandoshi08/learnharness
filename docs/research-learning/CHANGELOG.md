@@ -1,3 +1,7 @@
+# 0.3.0 · T3-first study notebook
+
+Overview follows local study saves, preserves open details and hides the notebook during controlled checks. Search and open prior discussions with math in tabs, browse prerequisites and inspect the evidence behind a recommendation. Exercises keeps the previous study interface. T3 can attach a private Python or Markdown file and relay a reviewed snapshot. Reopening a file keeps its contents. [Study guide](T3.md) · [Verification](TEST_MATRIX.md).
+
 # 0.2.1 · Typeset math in the learning app
 
 KaTeX renders delimited mathematics with the host fonts. Prose editors show local previews. The source remains editable and the journal format and graders are unchanged. See the [T3 guide](T3.md).

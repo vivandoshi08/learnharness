@@ -1,3 +1,20 @@
+# Release evidence · 0.3.0
+
+[Archive](release.json) · [Desktop](screenshots/lh-companion.png) · [Narrow](screenshots/lh-companion-narrow.png) · [Light](screenshots/lh-overview-light.png). All captures are synthetic.
+
+From plugins/research-learning with the existing pinned host build and Node 26.9.0, run the following.
+
+| Check | Observed result |
+|---|---|
+| `npm run typecheck`, `npm run lint`, `npm run build` | Passed, known host pages warning |
+| `npm test` | 127 passed, zero failed, one live Docker scenario skipped. Includes dialogue validation, stale/guided responses, editor file integrity, simulated recall across DST, event coalescing and lifecycle |
+| `npm run test:integration` | 22 passed, one live Docker scenario skipped, included in the full count |
+| `npm run test:study` | Chrome and real T3 client on a disposable profile. Offline restart, upgrade, stale reply, real event delivery, disclosure attribution, preserved details, math, search, tabs, outline, keyboard graph, narrow drawer, exact source replay, interrupted Build recovery, all modes, assessment isolation and shutdown passed |
+| `npm run package` then `LH_PLUGIN_ZIP=research-learning-0.3.0.zip LH_DESKTOP_SMOKE=1 npm run test:e2e` | Verified hash. Electron mounted with native preload. Chrome exercised themes, keyboard operation, saved drafts, assessment privacy, portable restore, native parity and removal. Populated profile upgraded from 0.3.0 to a synthetic 0.3.1 and rolled back with its grade and draft |
+| Dedicated launcher | Prior profile backed up, installed bundle matched built files. HTTP 200. VS Code launch accepted on macOS, reopening preserved the file and study revision |
+
+No live provider inference or isolated Docker execution was performed during this release. The root host did not change. Historical baseline results below are separate.
+
 # Release evidence · 0.2.1
 
 [Archive](release.json) · [Narrow preview](screenshots/lh-math-narrow.png). Plugin typecheck, lint, 104 tests, study handoff and the packaged Chrome suite passed. One live Docker test skipped. Tests cover four delimiters, inline and display math, matrix, fraction, literal code, currencies, unfinished syntax, untrusted HTML, preview, refresh and Journal. The 0.2.1 → 0.2.2 → 0.2.1 synthetic rollback retained the previous work.

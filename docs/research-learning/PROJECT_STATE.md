@@ -1,10 +1,14 @@
-# M9 · T3-first companion in progress
+# M9 · T3-first notebook and editor verified
 
-T5–9 in TASKS.md are in review. Live Overview, notebook navigation, assessments and file relay passed the synthetic study journey and 126 plugin tests. Next verify the packaged release in Chrome and Electron. The Docker daemon did not answer, so the optional live check remains unverified in this run. The last verified release is below.
+**Latest verified source** [e2babedd](https://github.com/vivandoshi08/learnharness/commit/e2babedd754d5f00aadad00b0bff4b5b210f2ecb) on research-learning/integration. Documentation and screenshots follow the source commit. [Archive manifest](release.json), [tasks](TASKS.md) and [checks](TEST_MATRIX.md).
 
-# M8 · math rendering verified
+**Status** 0.3.0 is installed locally. T5–9 are complete. The default read-only notebook follows T3 saves, with searchable linked notes, a course graph and typeset math. Coding exercises can open a private editor. Original exercises are secondary. Observations steer practice without granting mastery. No active workstreams.
 
-**Source freeze** [e2cf75183c9ba3c56cc17d24a66278e8ce99c499](https://github.com/vivandoshi08/learnharness/commit/e2cf75183c9ba3c56cc17d24a66278e8ce99c499) on branch research-learning/integration. This is the latest verified code commit. Later commits contain handoff evidence only. [Release manifest](release.json) and [task register](TASKS.md).
+**Verification and blockers** Typecheck, lint, 127 plugin tests, the T3 handoff and packaged Chrome and Electron smoke passed. One optional Docker-backed test skipped. The daemon did not respond to the local probe. Q4 live model evaluation remains blocked. No host source changed. No unresolved failure in the suites run. [Limits](KNOWN_ISSUES.md).
+
+**Next actions** Continue in this project's T3 chat. Open http://localhost:3000/plugins/research-learning/today for the companion. Reopen an existing coding file by asking the tutor. For maintenance follow [RESUME](RESUME.md). Recheck the live runner when the daemon responds.
+
+## Earlier releases
 
 **Complete locally.** [T3 study](T3.md), [math-first curriculum](../../plans/Math-to-Transformers.md), five modes, two host session kinds, review and evidence replay, 7 ML units and a conditional probability fixture, optional Docker verification, controlled experiment, preferences, export, migration and removal are integrated. The fork owner is vivandoshi08. Upstream 1527464a and its host defaults are unchanged. The original workspace remains on local main.
 
@@ -13,9 +17,3 @@ T5–9 in TASKS.md are in review. Live Overview, notebook navigation, assessment
 **Checks for 0.2.0.** Plugin build, typecheck, lint, 101 checks, bidirectional T3 and Chrome study, and the packaged browser suite passed. One live Docker check skipped. Independent review led to a disclosure after an answered question, with a regression test. A CLI attestation guards learner submissions.
 
 **Prior 0.1.0 baseline.** Clean dependency setup, SDK, typecheck, lint, host production build and dedicated-profile launch passed. The host API returned an active plugin, loss focus, 8 units and execution disabled. npm test passed 7,695 checks with 2 Windows-only skips. Plugin tests passed 95/95 including live Docker. Runner passed 10/10. The exact ZIP passed desktop, Chrome, saved draft, journal, upgrade, rollback, removal and native parity checks. See [matrix](TEST_MATRIX.md).
-
-**Active workstreams.** None. Two independent audit rounds closed with regression fixtures in the code freeze. Disclosures survive transfer. Self-grading cannot cancel a regression. A different delayed artifact can earn credit after critique. Mixed finals use reserved families.
-
-**Remaining checks and known failures.** No unresolved failure in the exercised suites. Q4 is blocked by the absence of a selected provider and paid evaluation allowance. Windows, signed distribution and longitudinal learning outcomes are unverified. [Limits](KNOWN_ISSUES.md).
-
-**Exact next actions.** In T3, ask to continue the math-to-transformers lesson. For the optional browser view run `npm --prefix plugins/research-learning start` from the prepared checkout, then open http://localhost:3000/plugins/research-learning/today. On a new checkout follow the [setup guide](../../plugins/research-learning/README.md). For future changes read [RESUME](RESUME.md) and repeat the release gates. No public release was created.

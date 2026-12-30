@@ -22,3 +22,7 @@ The fixture set covers the beginner, strong interpretation with weak derivation,
 ## Testing a teaching policy
 
 In Progress → Learning outcomes, preregister a prediction and assign two matched units to opposite arms before attempting them. Keep intervention order, scoring policy and outcome fixed. Complete the indicated work, then attempt fresh unit exams at least a day later. The comparison reports matched eligible observations and exclusions. A new overlapping registration closes the older window. Treat the results as descriptive within-person evidence. Small samples, different subject difficulty and selection effects can dominate the difference. No automatic policy changes follow.
+
+## Companion and editor audit
+
+Independent review identified premature review during the opening diagnostic, lost drafts during an external check, stale side-panel focus, misleading observation closure after a hint, and incomplete agent guidance. A second review found that a reused name or unchanged starter could become the wrong answer and that code formatting differed between views. Regression cases now exercise a five-question diagnostic, unassisted observation closure, interrupted Build text, active-check exclusion, revision guards, exact source, duplicate names, unchanged starters and stale file versions. The client rejects the latter cases. Learner-work attestation remains an honor system.

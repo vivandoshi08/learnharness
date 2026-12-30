@@ -16,3 +16,5 @@ The project instructions and study command apply to this checkout. No synchroniz
 ## Notebook and editor
 
 Tabs, drawer visibility and note search are local to the open view. Files are read from disk on a T3 request, with no keystroke monitoring. Save in the editor first. A standalone plugin install has no access to the T3 editor adapter. The macOS launcher targets VS Code. Other platforms and unsupported launches return the private file path for opening in an editor. These working files are separate from exports, erasure and profile upgrades. As with the journal, protection assumes a trusted local account.
+
+Close the study tabs before stopping the dedicated server. The pinned production host can wait on connected notification streams after Ctrl+C. During this upgrade the old listener was closed and its idle process was terminated before the launcher acquired the exclusive lease and backed up the profile.
