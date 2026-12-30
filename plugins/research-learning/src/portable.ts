@@ -1,6 +1,8 @@
 import { units, integrative } from "./curricula.ts";
 import { fresh, hash, proposalFields, resultFields, type State } from "./engine.ts";
 import { isEvidence } from "./evidence.ts";
+import { reviews } from "./review.ts";
+import { contradiction } from "./policy.ts";
 
 const fail = (): never => {
   throw Error("Invalid checkpoint. Check its version, fields and artifact digests.");
@@ -77,18 +79,110 @@ function experiment(value: unknown): State["experiments"][number] {
   return { id, at: timestamp(x.at), skill: skill(x.skill), proposal, hash: x.hash as string, results };
 }
 
+type Disclosure = NonNullable<State["disclosures"]>[number];
+const kinds = new Set([
+  "hint",
+  "tell",
+  "guided hint",
+  "worked explanation",
+  "coaching question",
+  "lesson",
+  "graded reference",
+  "controlled experiment",
+  "comparison",
+  "teach-back rubric",
+  "imported rubric",
+  "prior assistance",
+  "imported code",
+  "critique",
+]);
+
+// A portable record can restrict future independence but never grant credit.
+// Keep a closed set of family identities, including non-question interventions.
+function restrictions(s: State, data: Record<string, unknown>, now: string) {
+  const families = new Map<string, Set<string>>();
+  for (const u of units) {
+    const items = [...u.diagnostic, ...u.practice, u.transfer, ...u.exam, ...u.final, ...reviews(u.id)];
+    const ids = new Set([
+      ...items.map((i) => i.family),
+      "general",
+      "discovery",
+      "discovery-" + u.id,
+      "build-" + u.id,
+      "transfer-" + u.id,
+    ]);
+    if (u.id === "loss") for (const item of contradiction) ids.add(item.family);
+    for (const axis of ["derive", "transfer"])
+      for (const n of [0, 1, 2]) ids.add(["teach-v1", u.id, axis, n].join("-"));
+    families.set(u.id, ids);
+  }
+  families.set("integration", new Set(integrative.map((i) => i.family)));
+  requireField(!("courseId" in data) || data.courseId === "transformers" || data.courseId === "probability");
+  const until = Date.parse(now);
+  function check(id: string, family: string, at: string, course?: unknown) {
+    const expected = id === "probability" ? "probability" : "transformers";
+    requireField(
+      (course === undefined || course === expected) &&
+        (data.courseId === undefined || data.courseId === expected),
+    );
+    const artifact = id !== "integration" && families.has(id) && /^artifact-[a-f0-9]{64}$/.test(family);
+    requireField((artifact || families.get(id)?.has(family)) && Date.parse(at) <= until);
+  }
+  const merged = [...(s.disclosures ?? [])];
+  const key = (d: Disclosure) => JSON.stringify([d.skill, d.family, d.at, d.kind]);
+  const seen = new Set(merged.map(key));
+  const familyKey = (d: Disclosure) => JSON.stringify([d.skill, d.family]);
+  const covered = new Map<string, string>();
+  for (const d of merged) if ((covered.get(familyKey(d)) ?? "") < d.at) covered.set(familyKey(d), d.at);
+  function add(d: Disclosure) {
+    if (!seen.has(key(d))) merged.push(d);
+    seen.add(key(d));
+    if ((covered.get(familyKey(d)) ?? "") < d.at) covered.set(familyKey(d), d.at);
+  }
+  for (const value of list(data.disclosures === undefined ? [] : data.disclosures)) {
+    const d = record(value);
+    requireField(Object.keys(d).every((k) => ["skill", "family", "kind", "at", "courseId"].includes(k)));
+    const id = text(d.skill, 128),
+      family = text(d.family, 512),
+      at = timestamp(d.at),
+      kind = text(d.kind, 64);
+    requireField(kinds.has(kind));
+    check(id, family, at, d.courseId);
+    // Only a local rubric disclosed immediately after its own committed answer
+    // gets the same-attempt exception in teach.ts.
+    add({ skill: id, family, at, kind: kind === "teach-back rubric" ? "imported rubric" : kind });
+  }
+  // Older exports may lack a ledger. Recover the most recent assisted event
+  // for each missing family without copying any learner text or grade.
+  const missing = new Map<string, Disclosure>();
+  for (const e of list(data.evidence)) {
+    requireField(isEvidence(e));
+    check(e.skillId, e.familyId, e.occurredAt, e.courseId);
+    if (e.source.sessionId && s.excluded.includes(e.source.sessionId)) continue;
+    if (!e.revealed && (e.helpUsed === 0 || e.helpUsed === "unknown")) continue;
+    const d = {
+      skill: e.skillId,
+      family: e.familyId,
+      at: new Date(e.occurredAt).toISOString(),
+      kind: "prior assistance",
+    };
+    const k = familyKey(d);
+    if ((covered.get(k) ?? "") < d.at && (missing.get(k)?.at ?? "") < d.at) missing.set(k, d);
+  }
+  return merged.concat([...missing.values()]).sort((a, b) => a.at.localeCompare(b.at));
+}
+
 // Checkpoints are data only. Do not import provider access, runner opt-in,
 // original profile IDs, session data, drafts, secrets, answer keys or verdicts.
 export function restore(
   s: State,
   raw: string,
   apply: boolean,
+  now = new Date().toISOString(),
 ): { projects: number; experiments: number; conflicts: number } {
-  requireField(!s.task && typeof raw === "string" && raw.length <= 1_800_000);
+  requireField(!s.task && typeof raw === "string" && raw.length <= 18_000_000);
   const data = record(JSON.parse(raw));
-  requireField(
-    data.version === 1 && !("task" in data) && !("saved" in data) && list(data.evidence).every(isEvidence),
-  );
+  requireField(data.version === 1 && !("task" in data) && !("saved" in data));
   // Reject common credential markers after decoding JSON escapes. No pattern
   // detects every possible secret, so arbitrary fields are never copied over.
   if (
@@ -98,10 +192,13 @@ export function restore(
   )
     throw Error("Remove credentials before restoring this checkpoint.");
 
+  const disclosures = restrictions(s, data, now);
   const defaults = fresh();
   const patch: Partial<State> = {};
   let conflicts = 0;
-  const families = new Set([...units.flatMap((u) => [...u.exam, ...(u.final ?? [])]), ...integrative].map((i) => i.family));
+  const families = new Set(
+    [...units.flatMap((u) => [...u.exam, ...(u.final ?? [])]), ...integrative].map((i) => i.family),
+  );
   const seen = new Set(s.seen);
   for (const entry of list(data.seen ?? [])) {
     const family = text(entry, 512);
@@ -130,6 +227,44 @@ export function restore(
       journals.add(x.id);
       return true;
     });
+  const restored = new Set(experiments.map((x) => x.id));
+  const lab = list(data.lab ?? [])
+    .map((raw) => {
+      const x = record(raw);
+      return { id: text(x.id, 128), at: timestamp(x.at), steps: number(x.steps, 2, 200) };
+    })
+    .filter((x) => restored.has(x.id));
+  const feedbackReviews = list(data.feedbackReviews ?? [])
+    .map((raw) => {
+      const x = record(raw),
+        ratings = form(x.ratings, [
+          "assumptions",
+          "falsifiability",
+          "controls",
+          "tradeOffs",
+          "evidence",
+          "revision",
+        ]);
+      requireField(Object.values(ratings).every((v) => ["missing", "partial", "supported"].includes(v)));
+      return { id: text(x.id, 128), at: timestamp(x.at), reason: text(x.reason, 2000), ratings };
+    })
+    .filter((x) => restored.has(x.id));
+  const interests = list(data.interests ?? []).map(skill);
+  const goals = list(data.goals ?? []).map((raw) => {
+    const g = record(raw),
+      deadline = text(g.deadline, 10);
+    if (deadline) timestamp(deadline + "T00:00:00.000Z");
+    return {
+      id: skill(g.id),
+      goal: text(g.goal),
+      milestone: text(g.milestone),
+      deadline,
+      application: text(g.application),
+      pass: text(g.pass),
+      minutes: number(g.minutes, 1, 720),
+      target: number(g.target, 4, 5) as 4 | 5,
+    };
+  });
   const support = { ...s.support };
   for (const [id, value] of Object.entries(record(data.support ?? {}))) {
     const n = number(value, 0, 4) as State["support"][string];
@@ -180,6 +315,15 @@ export function restore(
   }
   if (apply) {
     Object.assign(s, patch, {
+      ...(disclosures.length ? { disclosures } : {}),
+      ...(lab.length ? { lab: [...(s.lab ?? []), ...lab] } : {}),
+      ...(feedbackReviews.length
+        ? { feedbackReviews: [...(s.feedbackReviews ?? []), ...feedbackReviews] }
+        : {}),
+      ...(interests.length ? { interests: [...new Set([...(s.interests ?? []), ...interests])] } : {}),
+      ...(goals.length
+        ? { goals: [...(s.goals ?? []), ...goals.filter((g) => !s.goals?.some((l) => l.id === g.id))] }
+        : {}),
       support,
       seen: [...seen],
       projects: s.projects.concat(projects),
