@@ -117,13 +117,83 @@ test("assistance, ambiguity, demonstrations and unreviewed opinions never certif
   assert.equal(state(a, check("c", 24)).level, 4);
 });
 
-test("only objective execution earns implementation, and level five requires both demonstrations", () => {
+test("only objective execution earns independent implementation", () => {
   const code = [a, b].map((e) => ({ ...e, dimension: "implement", representation: "code" }) as const);
   assert.ok((state(...code).level ?? 0) < 4);
   assert.equal(state(...code.map((e) => ({ ...e, evaluator: "test" }) as const)).level, 4);
-  const teach = { ...a, level: 5, teachBack: true } as const;
-  assert.equal(state(teach, { ...b, level: 5 }).level, 4);
-  assert.equal(state(teach, { ...b, level: 5, edge: true }).level, 5);
+});
+
+test("level five requires independent work followed by two human reviews across a full day", () => {
+  const teach = check("teach", 48, { level: 5, evaluator: "human", teachBack: true });
+  const edge = check("edge", 72, { level: 5, evaluator: "human", edge: true });
+  assert.equal(state(teach, edge).level, null);
+  assert.equal(state(a, teach, b, edge).level, 5); // sorted by time, not append order
+  assert.equal(state(a, b, teach).level, 4);
+  for (const change of [
+    { evaluator: "reference" },
+    { evaluator: "model" },
+    { verdict: "partial" },
+    { helpUsed: 1 },
+    { familyId: teach.familyId },
+    { attemptId: teach.attemptId },
+    { itemId: teach.itemId },
+    { edge: false },
+    { occurredAt: time(71) },
+    { provisional: true },
+    { revealed: true },
+  ] as const)
+    assert.equal(state(a, b, teach, { ...edge, ...change }).level, 4);
+  assert.equal(state(a, b, { ...teach, uncued: false }, { ...edge, uncued: false }).level, 4);
+  assert.equal(state(a, b, { ...teach, occurredAt: time(1) }, edge).level, 4);
+  const miss = check("miss", 96, { verdict: "fail" });
+  assert.equal(state(a, b, teach, edge, miss).level, 4);
+  const follow = check("again", 120, { level: 5, evaluator: "human", edge: true, teachBack: true });
+  assert.equal(state(a, b, teach, edge, miss, follow).level, 4);
+  assert.equal(
+    state(a, b, teach, edge, miss, follow, {
+      ...follow,
+      id: "other",
+      attemptId: "other",
+      familyId: "other",
+      itemId: "other",
+      occurredAt: time(144),
+    }).level,
+    5,
+  );
+});
+
+test("family exposure caps a later variant at supported even across dimensions and replay", () => {
+  for (const details of [
+    { revealed: true, verdict: "pass" },
+    { revealed: true, verdict: "fail" },
+    { revealed: true, verdict: "ungraded" },
+    { helpUsed: 2, verdict: "fail" },
+    { helpUsed: 2, verdict: "ungraded" },
+    { helpUsed: 1, verdict: "partial" },
+  ] as const) {
+    const disclosure = check("first", 1, { ...details, familyId: b.familyId, dimension: "explain" });
+    const rows = [a, disclosure, b, b];
+    assert.equal(state(...rows).level, 3);
+    assert.deepEqual(state(...rows).independentIds, ["a"]);
+    assert.deepEqual(state(...rows), state(...JSON.parse(JSON.stringify(rows))));
+    assert.equal(analytics(rows).independent.total, 1);
+    assert.equal(state(...rows, check("fresh", 73)).level, 4);
+    assert.equal(state(a, { ...disclosure, skillId: "another" }, b).level, 4);
+    assert.equal(state(a, b, { ...disclosure, occurredAt: time(72) }).level, 4);
+  }
+});
+
+test("explicit disclosures do not mark grades pending or supply recall", () => {
+  const shown = check("shown", 48, { revealed: true, verdict: "ungraded", helpUsed: 4 });
+  assert.equal(state(a, b, shown).pending, false);
+  assert.equal(state(a, b, shown).level, 4);
+  assert.equal(state(a, b, { ...shown, revealed: false, helpUsed: 2 }).pending, false);
+  assert.equal(state(a, b, { ...shown, revealed: false, helpUsed: 0 }).pending, true);
+  assert.equal(state(a, b, { ...shown, verdict: "disputed" }).pending, true);
+  assert.equal(
+    state({ ...a, uncued: false }, shown, check("repeat", 73, { familyId: shown.familyId })).level,
+    null,
+  );
 });
 
 test("verified delayed failure regresses once, fresh checks repair and supersession replays", () => {
@@ -195,4 +265,15 @@ test("analytics expose denominators, time, unseen transfer and missing measureme
   assert.equal(stats.medianHours, 25);
   assert.equal(analytics([]).calibration.observed, null);
   assert.equal(analytics([]).medianHours, null);
+});
+
+test("a delayed failure regresses, and repeating hinted material does not restore it", () => {
+  const hint = check("hint", 48, { familyId: "familiar", verdict: "ungraded", helpUsed: 2 });
+  const fail = check("miss", 96, { verdict: "fail" });
+  const replay = check("repeated", 120, { familyId: "familiar" });
+  const rows = [a, b, hint, fail];
+  assert.equal(state(...rows).level, 3);
+  const fresh = check("fresh", 144);
+  assert.equal(state(...rows, replay, fresh).level, 3);
+  assert.equal(state(...rows, replay, fresh, check("another", 168)).level, 4);
 });

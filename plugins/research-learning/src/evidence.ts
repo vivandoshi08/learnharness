@@ -191,7 +191,7 @@ function pairLevel(a: Check, b: Check): Level {
   if (!(a.recall || b.recall) || !separate(a.row, b.row)) return 0;
   const cap = Math.min(a.cap, b.cap);
   if (cap < 4 || !(a.spaced || b.spaced)) return Math.min(3, cap) as Level;
-  return cap === 5 && (a.row.edge || b.row.edge) && (a.row.teachBack || b.row.teachBack) ? 5 : 4;
+  return 4;
 }
 
 const reviewed = (e: Evidence) =>
@@ -202,22 +202,27 @@ const reviewed = (e: Evidence) =>
   e.verdict !== "disputed" &&
   e.verdict !== "ungraded";
 
-type Timed = { row: Evidence; elapsed: number };
+const disclosed = (e: Evidence) => e.revealed || (typeof e.helpUsed === "number" && e.helpUsed > 0);
+
+type Timed = { row: Evidence; elapsed: number; exposed: boolean };
 function timed(rows: Evidence[]): Timed[] {
   const anchors = new Map<string, number>();
+  const shown = new Set<string>();
   return rows.map((row) => {
     const key = JSON.stringify(skill(row));
     const at = Date.parse(row.occurredAt);
     // Each disclosure resets the time boundary across every dimension of this skill.
     const prior = anchors.get(key);
     const explicit = row.instructionAt ? Date.parse(row.instructionAt) : -Infinity;
-    const anchor =
-      row.revealed || (typeof row.helpUsed === "number" && row.helpUsed > 0)
-        ? at
-        : Math.max(prior ?? -Infinity, explicit);
+    const family = JSON.stringify([...skill(row), row.familyId]);
+    // Read before writing: a later intervention must never rewrite an earlier
+    // independent check, even if both occur in the same wall-clock millisecond.
+    const exposed = shown.has(family);
+    if (disclosed(row)) shown.add(family);
+    const anchor = disclosed(row) ? at : Math.max(prior ?? -Infinity, explicit);
     const start = Number.isFinite(anchor) ? anchor : at;
     anchors.set(key, start);
-    return { row, elapsed: at - start };
+    return { row, elapsed: at - start, exposed };
   });
 }
 
@@ -244,14 +249,17 @@ function dimensionState(rows: Timed[], day: (iso: string) => string, today: stri
   };
   let start: string | null = null;
   const checks: Check[] = [];
+  const reviews: Evidence[] = [];
   const families = new Set<string>();
-  for (const { row: e, elapsed } of rows) {
+  for (const { row: e, elapsed, exposed } of rows) {
     state.lastAt = e.occurredAt;
     state.lastFamily = e.familyId;
     if (e.verdict === "disputed") state.disputed = true;
     if (e.provisional && e.mode === "learn" && !e.revealed && e.verdict !== "disputed")
       state.placement = e.level;
     if (!reviewed(e)) {
+      // Telling or hinting is a disclosure, not an attempt waiting for a verdict.
+      if (e.verdict === "ungraded" && disclosed(e)) continue;
       if (!e.provisional || state.disputed) state.pending = true;
       continue;
     }
@@ -268,6 +276,7 @@ function dimensionState(rows: Timed[], day: (iso: string) => string, today: stri
       if (e.delayed && e.helpUsed === 0) {
         if (state.level !== null) state.level = Math.max(0, state.level - 1) as Level;
         checks.length = 0;
+        reviews.length = 0;
         families.clear();
         state.qualifyingIds = [];
         state.independentIds = [];
@@ -275,15 +284,37 @@ function dimensionState(rows: Timed[], day: (iso: string) => string, today: stri
       continue;
     }
     if (state.disputed) continue;
+    const unaided = e.helpUsed === 0 && !exposed;
+    // An assessed explanation is additional evidence following independent
+    // performance. It cannot substitute for either of the original checks.
+    if (e.level === 5) {
+      if ((state.level ?? 0) < 4 || e.evaluator !== "human" || !unaided || !(e.edge || e.teachBack)) continue;
+      if (
+        reviews.some(
+          (prior) =>
+            separate(prior, e) &&
+            (prior.uncued || e.uncued) &&
+            (prior.edge || e.edge) &&
+            (prior.teachBack || e.teachBack) &&
+            Date.parse(e.occurredAt) - Date.parse(prior.occurredAt) >= DAY &&
+            elapsed >= DAY,
+        )
+      )
+        state.level = state.peak = 5;
+      reviews.push(e);
+      state.independentIds.push(e.id);
+      state.qualifyingIds.push(e.id);
+    }
     state.repair = false;
     start ??= date;
     state.due = offsets.map((n) => add(start!, n)).find((target) => target > date) ?? nextMonth(date);
+    if (e.level === 5) continue;
     const cap =
-      e.helpUsed !== 0 || (e.dimension === "implement" && e.evaluator !== "test")
+      !unaided || (e.dimension === "implement" && e.evaluator !== "test")
         ? (Math.min(3, e.level) as Level)
         : e.level;
     if (!cap) continue;
-    const check = { row: e, cap, recall: e.uncued && e.helpUsed === 0, spaced: e.delayed && elapsed >= DAY };
+    const check = { row: e, cap, recall: e.uncued && unaided, spaced: e.delayed && elapsed >= DAY };
     if (cap >= 4) state.independentIds.push(e.id);
     state.qualifyingIds.push(e.id);
     if (
@@ -379,7 +410,7 @@ export function analytics(evidence: Evidence[], abandoned = 0) {
     total = 0,
     predicted = 0,
     observed = 0;
-  for (const { row: e, elapsed } of rows) {
+  for (const { row: e, elapsed, exposed } of rows) {
     const family = JSON.stringify([...skill(e), e.familyId]);
     const unseen = !seen.has(family);
     seen.add(family);
@@ -388,7 +419,7 @@ export function analytics(evidence: Evidence[], abandoned = 0) {
     const activity = bySkill.get(e.skillId) ?? { skillId: e.skillId, assisted: 0, total: 0, unknown: 0 };
     activity.total++;
     if (e.helpUsed === "unknown") activity.unknown++;
-    else if (e.helpUsed !== 0 || e.revealed) activity.assisted++;
+    else if (e.helpUsed !== 0 || e.revealed || exposed) activity.assisted++;
     bySkill.set(e.skillId, activity);
     methods[e.evaluator]++;
     if (!reviewed(e)) {
@@ -396,7 +427,7 @@ export function analytics(evidence: Evidence[], abandoned = 0) {
       continue;
     }
     const passed = e.verdict === "pass";
-    if (e.helpUsed === 0) {
+    if (e.helpUsed === 0 && !exposed) {
       addResult(independent, passed);
       if (e.dimension === "transfer" && unseen) addResult(transfer, passed);
       if (e.delayed) {
