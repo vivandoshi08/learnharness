@@ -1,1 +1,1 @@
-Integration branch research-learning/integration. See TASKS.md, PROJECT_STATE.md and git log.
+[Task register](TASKS.md) gives owner, dependency, acceptance result and tests. All integrated changes are on research-learning/integration. [State](PROJECT_STATE.md) records the verified source commit and exact next actions. [Change history](CHANGELOG.md) identifies subsystem commits.

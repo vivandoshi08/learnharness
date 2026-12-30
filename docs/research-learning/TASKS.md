@@ -1,9 +1,36 @@
-|ID / scope|Owner|Depends|Status|Acceptance and evidence required|
-|---|---|---|---|---|
-|M0 §1–3|Lead|approval|IN_PROGRESS|Clean baseline and plugin load|
-|M1 §4|Evidence + Lead|M0|IN_PROGRESS|Replay, recovery, dedup, projections, purge|
-|M2 §5–6|Lead|M1|IN_PROGRESS|Controlled tutoring, independent grade, regression|
-|M3 §7|Lead|M1|IN_PROGRESS|Time budgets, reviews, detours, checkpoints|
-|M4 §6–7|Runner + Lead|M1|IN_PROGRESS|Isolation and experiment revisions|
-|M5 §8–9|Course + Lead|M1|IN_PROGRESS|Reference banks, accessibility, journeys|
-|M6 §10–11|Lead|M2–5|BACKLOG|Clean install, parity, audit, package|
+# Implementation register
+
+Branch `research-learning/integration`. Code freeze `49273e0c`. See [verification](TEST_MATRIX.md) for exact commands and [audit](EVALUATION.md) for limits. Each row maps one requested capability to the integration surface and acceptance evidence. Paths are relative to plugins/research-learning unless noted.
+
+|ID · plan|Owner|Depends|Status|Acceptance criterion|Evidence|
+|---|---|---|---|---|---|
+|M0 §1–3|Lead|approval|VERIFIED|Pin host, install optional plugin, persist and reopen a fixture without changing core defaults|baseline.md, tests/parity.test.ts, tests/browser.mjs|
+|R01 §4|Evidence|M0|VERIFIED|Scoped durable journal rejects stale writes, recovers valid revisions and deduplicates checks|src/storage.ts and evidence.ts, tests/storage.test.ts|
+|R02 §4–5|Evidence|R01|VERIFIED|Separate dimensions, null placement distinction, minimum required level, retain peak|tests/evidence.test.ts and teach.test.ts|
+|R03 §5|Lead|R01|VERIFIED|Vote error triggers one contradiction at a time and records objection|src/policy.ts, tests/integration.test.ts and audit.test.ts|
+|R04 §5–6|Lead|R02|VERIFIED|Fade assistance, honor overrides, preserve disclosure restrictions|src/engine.ts, tests/journeys.test.ts and portable.test.ts|
+|R05 §5|Evidence|R02|VERIFIED|A fresh delayed check is needed, demote once on verified failure|tests/evidence.test.ts, journeys.test.ts|
+|R06 §7|Planner|R05|VERIFIED|DST, late returns, partial next day, repair, local calendar separate from elapsed time|src/evidence.ts, tests/evidence.test.ts|
+|R07 §6|Lead|R02|VERIFIED|Retire families, withhold keys, submit only once, preserve drafts, retry grading|src/engine.ts, tests/browser.mjs and journeys.test.ts|
+|R08 §7|Planner|R06|VERIFIED|Long goal, deadline, weekly milestone and daily plan fit budget, include exploration|src/planner.ts, tests/planner.test.ts|
+|R09 §7|Planner|R08|VERIFIED|Resume a blocked revision or take earliest prerequisite|tests/planner.test.ts and journeys.test.ts|
+|R10 §5|Lead|R03|VERIFIED|Original, Socratic and Independent routes, placement with no early grades, reviewed explanations|src/engine.ts and teach.ts, tests/integration.test.ts, teach.test.ts, parity.test.ts|
+|R11 §6|Lead|R04|VERIFIED|One active practice task, assistance ledger, review variants and immediate overrides|src/review.ts, tests/journeys.test.ts|
+|R12 §6|Runner|M0|VERIFIED|Plans and commits, diff, isolated tests, artifact-only path, cancellation and limits|tools/research-runner/runner.test.ts at root, tests/browser.mjs|
+|R13 §6|Lead|R01|VERIFIED|Freeze before comparison, human review of defensible alternatives, no novelty claim|tests/audit.test.ts and journeys.test.ts|
+|R14 §6|Lead|R07|VERIFIED|Assess solo or with mixed final, keep held-out families, require all project and theory checks|tests/graduate.test.ts, journeys.test.ts|
+|R15 §7|Lead|R13|VERIFIED|Prediction, conditions, artifact, result revisions, charts, reflection and correction survive reload|src/lab.ts, tests/lab.test.ts and browser.mjs|
+|R16 §6|Runner|R12|VERIFIED|Two distinct implementation families per ML unit, mutations fail, delays and critique tracked|tools/research-runner at root, tests/audit.test.ts and graduate.test.ts|
+|R17 §8|Course|R13|VERIFIED|Offer neutral reinvention briefs and hold back comparison until results|src/curricula.ts, tests/course.test.ts and journeys.test.ts|
+|R18 §6–8|Course|R11|VERIFIED|Verbal, math, code, empirical and visual work in a shared course|tests/course.test.ts, lab.test.ts, browser.mjs|
+|R19 §5–8|Course|R18|VERIFIED|Generalize across held-out task and project families|tests/graduate.test.ts and journeys.test.ts|
+|R20 §7|Evidence|R05|VERIFIED|Independent rates, missing data, confidence, time, methods and delayed intervals|src/evidence.ts, tests/evidence.test.ts|
+|R21 §7|Course|R20|VERIFIED|Predeclare comparisons, match actual sequences and suppress unsupported inferences|src/comparison.ts, tests/comparison.test.ts|
+|R22 §2,9|Lead|M0|VERIFIED|Keep local opt-ins, exclusion, pause, pin, assistance and choice of policy|src/main.ts and backend.ts, tests/browser.mjs and planner.test.ts|
+|R23 §4,11|Evidence|R01|VERIFIED|Export, conservative merge, corruption recovery, migrations, erasure, upgrade and rollback|tests/portable.test.ts, storage.test.ts, audit.test.ts and browser.mjs|
+|R24 §8|Course|R10–19|VERIFIED|Seven ML units, probability, four outlines, two reserved finals and independent reference checks|src/curricula.ts, tests/course.test.ts and graduate.test.ts|
+|Q1 §2,10|Evidence|M0|VERIFIED|Native records, tools and prompts survive absent, disabled, enabled and removed plugin|tests/parity.test.ts, browser.mjs|
+|Q2 §9–10|Runner|R22|VERIFIED|Desktop and browser, narrow and light, keyboard control and restart|tests/browser.mjs, screenshots/|
+|Q3 §9–10|Evidence|R10|VERIFIED|Bounded local/fake provider selection, cancellation, malformed response, no tool authority|src/coach.ts, tests/coach.test.ts|
+|Q4 §10|Lead|Q3|BLOCKED|Live provider call with approved model and budget|tests/live.mjs dry run only. No configured funded slot in the isolated profile|
+|Q5 §11|Lead|R01–24|VERIFIED|Clean package, test install, checksums, source and rollback evidence|release.json, TEST_MATRIX.md and browser.mjs|
