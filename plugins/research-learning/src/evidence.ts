@@ -214,7 +214,13 @@ function timed(rows: Evidence[]): Timed[] {
     // Each disclosure resets the time boundary across every dimension of this skill.
     const prior = anchors.get(key);
     const explicit = row.instructionAt ? Date.parse(row.instructionAt) : -Infinity;
-    const family = JSON.stringify([...skill(row), row.familyId]);
+    // A code critique is attached to the committed artifact. A new implementation
+    // must still clear the engine's delay gate and the distinct-family gate.
+    const family = JSON.stringify([
+      ...skill(row),
+      row.familyId,
+      row.mode === "build" ? row.source.artifactId : null,
+    ]);
     // Read before writing: a later intervention must never rewrite an earlier
     // independent check, even if both occur in the same wall-clock millisecond.
     const exposed = shown.has(family);

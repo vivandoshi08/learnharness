@@ -1,7 +1,7 @@
 import type { PluginStorage, PluginWriteScope } from "learnharness-plugin-api";
 import { fresh, hash, type State } from "./engine.ts";
 import { isEvidence } from "./evidence.ts";
-import { validateTeach } from './teach.ts'
+import { validateTeach } from "./teach.ts";
 import { units } from "./curricula.ts";
 
 const JOURNAL = "journal.jsonl";
@@ -29,6 +29,9 @@ function validTask(t: NonNullable<State["task"]>) {
     !!t &&
     text(t.id) &&
     text(t.started) &&
+    (t.calls === undefined || (Number.isInteger(t.calls) && t.calls >= 0 && t.calls <= 2)) &&
+    (t.submittedAt === undefined || (text(t.submittedAt) && Number.isFinite(Date.parse(t.submittedAt)))) &&
+    (t.coachStatus === undefined || text(t.coachStatus)) &&
     text(t.version) &&
     text(t.prompt) &&
     ["learn", "practice", "assess"].includes(t.mode) &&
@@ -80,8 +83,30 @@ function valid(value: unknown): value is State {
       return false;
     new Intl.DateTimeFormat("en", { timeZone: s.zone });
     return (
-      (!s.teach || Array.isArray(s.teach)&&s.teach.every(validateTeach)) &&
-      (!s.disclosures || Array.isArray(s.disclosures)&&s.disclosures.every(d=>[d.skill,d.family,d.at,d.kind].every(text))) &&
+      (!s.goals ||
+        (Array.isArray(s.goals) &&
+          s.goals.every(
+            (g) =>
+              skill(g.id) &&
+              [g.goal, g.milestone, g.application, g.pass, g.deadline].every(text) &&
+              Number.isInteger(g.minutes) &&
+              g.minutes > 0 &&
+              g.minutes <= 720 &&
+              [4, 5].includes(g.target),
+          ))) &&
+      (!s.interests || (Array.isArray(s.interests) && s.interests.every(skill))) &&
+      (!s.lab ||
+        (Array.isArray(s.lab) &&
+          s.lab.every(
+            (r) => text(r.id) && text(r.at) && Number.isInteger(r.steps) && r.steps >= 2 && r.steps <= 200,
+          ))) &&
+      (!s.feedbackReviews ||
+        (Array.isArray(s.feedbackReviews) &&
+          s.feedbackReviews.every((r) => text(r.id) && text(r.at) && text(r.reason) && notes(r.ratings)))) &&
+      (!s.teach || (Array.isArray(s.teach) && s.teach.every(validateTeach))) &&
+      (!s.disclosures ||
+        (Array.isArray(s.disclosures) &&
+          s.disclosures.every((d) => [d.skill, d.family, d.at, d.kind].every(text)))) &&
       [s.feedback, s.goal, s.milestone, s.deadline, s.recovery ?? ""].every(text) &&
       [s.paused, s.runner, s.recommend, s.history].every((x) => typeof x === "boolean") &&
       [2, 3].includes(s.threshold) &&
@@ -250,6 +275,7 @@ export function transact<T>(
       throw Error("The learner profile changed. Refresh before retrying.");
     if (!write && !prior.length) publish(files, state, []);
     const profile = state.profile;
+    const epoch = state.purgeEpoch;
     const excluded = JSON.stringify(state.excluded);
     const revision = state.revision;
     if (write) state.revision++;
@@ -263,7 +289,10 @@ export function transact<T>(
       throw Error("Learner transactions must be synchronous.");
     }
     if (write) {
-      const purge = state.profile !== profile || JSON.stringify(state.excluded) !== excluded;
+      const purge =
+        state.purgeEpoch !== epoch ||
+        state.profile !== profile ||
+        JSON.stringify(state.excluded) !== excluded;
       if (state.revision !== revision + 1) throw Error("Unexpected revision change.");
       if (purge) {
         // Empty side copies first; interruption can never restore removed records
