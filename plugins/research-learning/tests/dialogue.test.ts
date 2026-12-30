@@ -15,6 +15,14 @@ const ask = { op: "ask", topic: "Linear models", question: "How could you predic
 const reply = { op: "reply", answer: "Model floor area separately.", confidence: "0" };
 const hint = { op: "assist", note: "Compare two houses with the same number of rooms." };
 
+const advance = {
+  ...ask,
+  ...reply,
+  op: "advance",
+  question: "What changes if floor area is measured in square metres?",
+};
+const gap = "Check which coefficients depend on measurement units.";
+
 test("A question survives a host restart, accepts one reply, and can be erased with its unit", async (t) => {
   // Load the host storage implementation only in the test process, never in the plugin.
   const modulePath = "../../../src/store/plugin-storage.ts";
@@ -109,7 +117,8 @@ test("Discussion stays private and locked during placement, practice, assessment
     const snap = present(s, later);
     assert.equal(snap.view, undefined);
     assert.ok(!JSON.stringify(snap).includes(ask.question));
-    for (const c of [ask, reply, hint, { op: "close-question" }]) assert.throws(() => act(s, c, later));
+    for (const c of [ask, reply, hint, { op: "close-question" }, { ...advance, id: s.dialogue![0]!.id }])
+      assert.throws(() => act(s, c, later));
     assert.equal(s.dialogue![0]!.answer, undefined);
     assert.equal(s.dialogue![0]!.assisted, false);
   }
@@ -187,4 +196,115 @@ test("Worked feedback after a reply resets recall without rewriting an unaided a
   const next = record(s, later, "loss", units[0]!.practice[0]!, "practice", "pass");
   assert.equal(next.delayed, false);
   assert.throws(() => restore(fresh(), JSON.stringify(checkpoint(s, later)), false, now));
+});
+
+test("An exchange saves the original answer, its feedback and one follow-up without credit", () => {
+  const s = fresh();
+  act(s, ask, now);
+  const id = s.dialogue![0]!.id;
+  act(s, { op: "focus", id: "attention" }, later);
+  act(s, { ...advance, id, gap, note: "Proposed a model.", feedback: "Units matter." }, later);
+  const [first, next] = s.dialogue!;
+  assert.equal(s.dialogue?.length, 2);
+  assert.equal(first!.answer, reply.answer);
+  assert.equal(first!.confidence, 0);
+  assert.equal(first!.assisted, false);
+  assert.equal(first!.feedbackAt, later);
+  assert.equal(first!.note, "Proposed a model.\nUnits matter.");
+  assert.equal(first!.gap, gap);
+  assert.equal(next!.question, advance.question);
+  assert.equal(next!.skill, "attention");
+  assert.equal(next!.answer, undefined);
+  assert.deepEqual(s.disclosures, [{ skill: "loss", family: "general", at: later, kind: "dialogue help" }]);
+  assert.throws(() => act(s, { ...advance, id }, later), /matching/);
+  assert.throws(() => act(s, { ...reply, resolves: id }, later), /open local gap/);
+  assert.deepEqual(s.evidence, []);
+});
+
+test("Invalid exchanges leave the pending question and disclosure history intact", () => {
+  const s = fresh();
+  act(s, ask, now);
+  const id = s.dialogue![0]!.id;
+  const before = structuredClone(s);
+  for (const fields of [
+    { id: undefined },
+    { id: "wrong" },
+    { topic: "" },
+    { question: "Why? How?" },
+    { gap: " " },
+    { gap: "x".repeat(401) },
+    { gap: null },
+    { resolves: id },
+    { feedback: 1 },
+    { note: "x".repeat(8000) },
+    { confidence: "-1" },
+  ]) {
+    assert.throws(() => act(s, { ...advance, id, feedback: "Help", ...fields }, later));
+    assert.deepEqual(s, before);
+  }
+  for (const c of [hint, { op: "close-question" }])
+    assert.throws(() => act(s, { ...c, gap }, now), /response/);
+});
+
+test("Provisional gaps resolve once on a later local response and remain ungraded on restore", () => {
+  const s = fresh();
+  act(s, ask, now);
+  act(s, { ...reply, gap }, now);
+  const resolves = s.dialogue![0]!.id;
+  const initial = structuredClone(s);
+  act(s, ask, later);
+  const id = s.dialogue!.at(-1)!.id;
+  assert.throws(() => act(s, { ...advance, id, gap, resolves }, later), /open local gap/);
+  act(s, { ...advance, id, resolves }, later);
+  assert.equal(s.dialogue![1]!.resolves, resolves);
+  assert.throws(() => act(s, { ...reply, resolves }, later), /open local gap/);
+  assert.deepEqual(s.evidence, []);
+  const raw = JSON.stringify(checkpoint(s, later));
+  const local = fresh();
+  restore(local, raw, true, later);
+  assert.equal(local.dialogue![1]!.resolves, resolves);
+  assert.throws(() => act(local, { ...reply, gap }, later), /Only local/);
+  act(local, reply, later);
+  act(local, ask, later);
+  assert.throws(() => act(local, { ...reply, resolves }, later), /open local gap/);
+  assert.deepEqual(local.evidence, []);
+  // A conflicting restore must not pair an imported resolution with a local gap.
+  assert.ok(restore(initial, raw, true, later).conflicts > 0);
+  assert.equal(initial.dialogue!.length, 3);
+  assert.equal(initial.dialogue![1]!.resolves, undefined);
+  assert.equal(initial.dialogue![1]!.answer, reply.answer);
+});
+
+test("Malformed imported observations cannot become planning signals", () => {
+  const s = fresh();
+  act(s, ask, now);
+  act(s, { ...reply, gap }, now);
+  act(s, ask, later);
+  const [first, next] = s.dialogue!;
+  const resolves = first!.id;
+  for (const tail of [
+    { gap },
+    { resolves },
+    { answer: "", gap },
+    { answer: "x", gap: " " },
+    { answer: "x", gap, resolves },
+    { answer: "x", resolves: "missing" },
+    { answer: "x", resolves, skill: "attention" },
+    { answer: "x", resolves, imported: true },
+  ]) {
+    const raw = JSON.stringify({ ...checkpoint(s, later), dialogue: [first, { ...next, ...tail }] });
+    assert.throws(() => restore(fresh(), raw, false, later), /Invalid checkpoint/);
+  }
+});
+
+test("Assisted or corrected work cannot close a tutor observation", () => {
+  const s = fresh();
+  act(s, ask, now);
+  act(s, { ...reply, gap }, now);
+  const resolves = s.dialogue![0]!.id;
+  act(s, ask, later);
+  assert.throws(() => act(s, { ...reply, resolves, feedback: "Correction" }, later), /without help/);
+  act(s, hint, later);
+  assert.throws(() => act(s, { ...reply, resolves }, later), /without help/);
+  assert.equal(s.dialogue![1]!.answer, undefined);
 });

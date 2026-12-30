@@ -8,3 +8,9 @@
 - `coachPreview` allows authored public exercises only. `coach` selects one whitelisted reasoning prompt with 0–2 attempts, a 64-token output ceiling and cancellation. It cannot write grades. Native chats are separate.
 - Runner v1.1 selects standard or transfer families with a fourth boolean argument. Input is a single UTF-8 program, not file paths or a shell command. The result exposes status, duration, checker revision and bounded output.
 - Portable v1 transfer is conservative. Project hash validation protects integrity, imported verdicts are provisional, disclosure restrictions merge, and no restore authorizes model access, native history or Docker. Full stopped-host recovery requires a private profile backup.
+
+## Companion contract
+
+`advance` takes the pending turn id, exact answer, next topic and one question. Like `reply` it accepts optional confidence, neutral note, post-answer feedback, and either a short `gap` or the id of a gap it `resolves`. Assisted or corrected answers cannot close observations. The new fields are optional within the current journal version. Import keeps observations outside local planning and drops links to conflicting local gaps. An older plugin must use its matching pre-upgrade backup.
+
+`companion` in the progress section contains active unit, topic, time, per-unit discussion counts, observations, due discussion recalls and one recommendation. Default summary limits observations to four. See [T3 protocol](T3.md) for the action mapping. Active checks and teach-backs exclude this projection entirely. No recommendation writes a grade.

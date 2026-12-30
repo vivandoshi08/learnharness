@@ -27,3 +27,17 @@ A graph reference records coverage, a journal records an investigation, and a sk
 3. For a new executable task edit the runner’s exercises, external checks and test-only Python references. Require positive, negative and isolation cases. Never mount the checkout, grant network, send a solution or launch a fallback Python process.
 4. For a new policy change [policy.ts](../../plugins/research-learning/src/policy.ts), increment its identifier and add a deterministic transcript and a provider trace. Keep changes scoped to plugin kinds. No global instructions. Validate model selections against authored options.
 5. When adding state, validate in storage.ts, update purge and portable merge, test old records and two migration passes. Keep active item keys out of public views and exports. Build and install via the [README](../../plugins/research-learning/README.md). The SDK is regenerated from the pinned checkout, never copied from another release.
+
+## T3 companion
+
+The tutor drives all five modes through [the study client](T3.md). It runs the plugin offline or uses the same backend as the open app. The client never reads a T3 database. Agent instructions in this checkout are the entry point. An answer, an optional observation, assistance and the follow-up can be written in one transaction. The engine computes [companion.ts](../../plugins/research-learning/src/companion.ts) only after active task and teach-back guards. Both the client and [overview.ts](../../plugins/research-learning/src/overview.ts) use that projection. Extend it in one place and add synthetic clock fixtures to companion.test.ts.
+
+The existing today route mounts Overview. Exercises opens the classic study surface. [live.ts](../../plugins/research-learning/src/live.ts) coalesces revision notices, refetches on reconnect and visibility, and removes its listeners at unmount. Only the revision is broadcast. The serialized UI keeps expanded evidence and focus across refreshes. An external check hides history and holds interrupted editor text in memory for manual recovery on return. The interrupted text never enters an export or a model prompt. Classic editors never silently rebase their writes.
+
+### Notebook
+
+The Overview route opens a read-only notebook inside the bounded plugin surface. [notebook.ts](../../plugins/research-learning/src/notebook.ts) projects existing discussion turns and units into tabs and searchable notes. Tab, drawer and search state are per mount. Navigation never calls focus on the engine. [graph.ts](../../plugins/research-learning/src/graph.ts) draws the actual prerequisite links using stable node positions and supports keyboard selection. When adding a curriculum unit, add its position and short label to the layout. Files and outline use drawers at smaller sizes. The host controls its normal title bar, session sidebar and settings.
+
+### Code and note files
+
+The T3 client alone imports the [editor adapter](../../plugins/research-learning/scripts/editor.mjs). The plugin cannot launch a process to edit a file. The backend stores an optional simple filename on a dialogue turn. Files are created exclusively below the ignored private notebooks directory and survive plugin erase or rollback. Opening an existing file never replaces it. On this Mac Launch Services targets Visual Studio Code directly because the command named code on PATH may be unrelated. Only explicit relays copy saved text into the journal. Execution still requires the opt-in isolated Build runner.

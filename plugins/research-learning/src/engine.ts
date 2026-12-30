@@ -3,6 +3,7 @@ import type { Evidence, Item, Help, Unit, Level, Verdict } from "./contracts.ts"
 import { units, integrative, matches, tracks } from "./curricula.ts";
 import { analytics, effective, isEvidence, localDay } from "./evidence.ts";
 import { plan } from "./planner.ts";
+import { companion } from "./companion.ts";
 import { contradiction, policy, reasonGap, question } from "./policy.ts";
 import { compare } from "./comparison.ts";
 import { coachPreview } from "./coach.ts";
@@ -652,6 +653,8 @@ export function act(s: State, c: Input, now: string) {
   switch (op) {
     case "ask":
     case "reply":
+    case "attach-file":
+    case "advance":
     case "assist":
     case "close-question":
       return dialogue(s, c, now);
@@ -825,7 +828,9 @@ export function act(s: State, c: Input, now: string) {
     case "block": {
       const p = projectFor(s);
       p.plan = field(c, "plan", 4000, op !== "save");
-      p.code = field(c, "code", 60000, op === "commit");
+      field(c, "code", 60000, op === "commit");
+      // Preserve significant indentation and final newlines in submitted source.
+      p.code = typeof c.code === "string" ? c.code : "";
       if (op === "block") {
         p.blocker = unit(field(c, "blocker")).id;
         focus(s, p.blocker);
@@ -1066,6 +1071,8 @@ export function present(s: State, now: string) {
   const active = s.teach?.find((x) => x.status === "active");
   if (active) return { revision: s.revision, task: null, active };
   const { task: privateTask, saved, seen, ...rest } = s;
+  const schedule = plan(s, now);
+  const current = effective(s.evidence);
   const u = unit(s.focus);
   return {
     revision: s.revision,
@@ -1073,10 +1080,11 @@ export function present(s: State, now: string) {
     view: {
       ...rest,
       comparative: compare(s),
-      ...plan(s, now),
+      ...schedule,
+      companion: companion(s, now, schedule, current),
       saved: saved.map((x) => ({ id: x.id, stage: x.stage, skill: x.skills[0] })),
       tracks,
-      current: effective(s.evidence),
+      current,
       stats: analytics(s.evidence, s.assessment.filter((a) => a.status === "abandoned").length),
       available: u.exam.filter((i) => !seen.includes(i.family)).length,
       brief: u.project,

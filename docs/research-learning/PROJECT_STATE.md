@@ -1,3 +1,7 @@
+# M9 · T3-first companion in progress
+
+T5–9 in TASKS.md are in review. Live Overview, notebook navigation, assessments and file relay passed the synthetic study journey and 126 plugin tests. Next verify the packaged release in Chrome and Electron. The Docker daemon did not answer, so the optional live check remains unverified in this run. The last verified release is below.
+
 # M8 · math rendering verified
 
 **Source freeze** [e2cf75183c9ba3c56cc17d24a66278e8ce99c499](https://github.com/vivandoshi08/learnharness/commit/e2cf75183c9ba3c56cc17d24a66278e8ce99c499) on branch research-learning/integration. This is the latest verified code commit. Later commits contain handoff evidence only. [Release manifest](release.json) and [task register](TASKS.md).

@@ -3,3 +3,9 @@ Shared integration branch with disjoint file ownership and path-specific commits
 ## T3 handoff
 
 The curriculum agent wrote the 22-topic plan, the dialogue agent owned state, restore and engine fixtures, and the notebook agent implemented Today and Journal. The lead implemented client, launcher, handoff tests and integration. An independent cross-provider review checked both host paths on a synthetic profile and identified the post-answer feedback gap. See [verification](TEST_MATRIX.md).
+
+## Companion
+
+Dialogue owns atomic discussion and observation validation. Sync owns the revision listener and backend notices. QA owns the synthetic Chrome ↔ T3 journey. The lead owns recommendations, UI, integration, documentation and release verification.
+
+The graph contributor implemented SVG navigation and checked all eight units and seven edges. The lead integrated the notebook and tested it in the dedicated launcher. Independent review found the interrupted-editor and placement issues recorded in the verification matrix.

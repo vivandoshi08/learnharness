@@ -1,7 +1,8 @@
 // A project-local client. Never parse the private journal or load answer banks here.
 import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-import { acquire, instance, root } from "./profile.mjs";
+import { prepare, readSource, openEditor } from "./editor.mjs";
+import { acquire, instance, root, home } from "./profile.mjs";
 
 const plugin = "research-learning";
 async function withHost(fn) {
@@ -54,10 +55,19 @@ function summary(result, section) {
   // Keep independent checks isolated in every view, including history and progress.
   if (!v) return { revision, task, active };
   const turns = v.dialogue ?? [];
+  // During a rolling upgrade, the previous app may still own the profile.
+  const { next, active: unit, topic, gaps = [], recallDue } = v.companion ?? {};
   const base = { revision, focus: v.focus, feedback: v.feedback, recovery: v.recovery };
   switch (section) {
     case "progress":
-      return { ...base, map: v.map, due: v.due, stats: v.stats, comparative: v.comparative };
+      return {
+        ...base,
+        companion: v.companion,
+        map: v.map,
+        due: v.due,
+        stats: v.stats,
+        comparative: v.comparative,
+      };
     case "history":
       return { ...base, dialogue: turns.slice(-20) };
     case "evidence":
@@ -103,6 +113,7 @@ function summary(result, section) {
     default:
       return {
         ...base,
+        companion: v.companion && { topic, active: unit, next, gaps: gaps.slice(0, 4), recallDue },
         goal: v.goal,
         milestone: v.milestone,
         minutes: v.minutes,
@@ -133,10 +144,62 @@ async function main() {
     input.relay !== "learner"
   )
     throw Error("Only relay the learner's own work. Include relay=learner.");
-  const result = await withHost((call) => call(input));
-  const out = ["native-plan", "export", "preview", "cancel"].includes(input.op)
-    ? result
-    : summary(result, section);
+  const isEditor = input.op === "editor" || input.op === "read-file";
+  const { editor } = input;
+  delete input.editor;
+  let nextPad;
+  const result = await withHost(async (call) => {
+    if (!isEditor && input.sourceFile === undefined && editor === undefined) return call(input);
+    const state = await call({ op: "read" });
+    if (!state.view) throw Error("Finish or pause the active check before opening files.");
+    if (state.revision !== input.revision)
+      throw Error("The learner profile changed. Refresh before retrying.");
+    const { sourceFile: name, revision } = input;
+    if (editor !== undefined) {
+      if (!editor || !["ask", "advance"].includes(input.op))
+        throw Error("Attach the editor to a discussion question.");
+      input.notebook = editor.name;
+      nextPad = prepare(home, editor.name, editor.starter);
+      if (input.sourceFile === undefined) return call(input);
+    }
+    if (input.op === "editor") {
+      const pad = prepare(home, name, input.starter);
+      const pending = state.view.dialogue?.at(-1);
+      let current = revision;
+      if (input.id) {
+        if (!pending || pending.id !== input.id || pending.imported || pending.answer !== undefined)
+          throw Error("Choose the pending local question.");
+        if (!pending.notebook)
+          current = (await call({ op: "attach-file", id: pending.id, notebook: name, revision })).revision;
+        else if (pending.notebook !== name) throw Error("A different file is attached to this turn.");
+      }
+      return { revision: current, ...pad, opened: input.open !== false && openEditor(pad.path) };
+    }
+    const code = readSource(home, name);
+    if (input.op === "read-file") return { revision, sourceFile: name, code };
+    if (input.relay !== "learner") throw Error("Only relay the learner's own file. Include relay=learner.");
+    if (!code.trim()) throw Error("No work saved yet.");
+    if (["reply", "advance"].includes(input.op)) {
+      const pending = state.view.dialogue?.at(-1);
+      if (!pending || pending.answer !== undefined || pending.id !== input.id || pending.imported)
+        throw Error("Match a local pending discussion before saving a file response.");
+      if (pending.notebook && pending.notebook !== name)
+        throw Error("Use this question’s attached notebook.");
+      const fence = "`".repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((s) => s.length + 1)));
+      const answer = name.endsWith(".py") ? fence + "python\n" + code + "\n" + fence : code;
+      if (answer.length > 12000) throw Error("Use a Build draft for work over 12,000 characters.");
+      return call({ ...input, answer });
+    }
+    if (!["save", "commit"].includes(input.op) || !name.endsWith(".py") || input.id !== state.view.focus)
+      throw Error("Save a Python file to the current Build unit by id.");
+    return call({ ...input, code });
+  });
+  const out =
+    isEditor || ["native-plan", "export", "preview", "cancel"].includes(input.op)
+      ? result
+      : summary(result, section);
+  if (nextPad && result.view)
+    out.editor = { ...nextPad, opened: editor.open !== false && openEditor(nextPad.path) };
   process.stdout.write(JSON.stringify(out ?? null) + "\n");
 }
 main().catch((error) => {

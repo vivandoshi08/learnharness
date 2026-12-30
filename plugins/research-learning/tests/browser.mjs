@@ -65,7 +65,7 @@ async function desktop(route) {
         try{
           if(app.getPath("userData")!==${JSON.stringify(profile + "-dev")})throw Error("Unexpected desktop profile");
           const until=Date.now()+25000;
-          while(!await win.webContents.executeJavaScript('document.querySelector(".rl")?.innerText.includes("Learn")')){
+          while(!await win.webContents.executeJavaScript('document.querySelector(".rl-companion") !== null')){
             if(Date.now()>until)throw Error("Today did not mount in Electron");
             await new Promise(resolve=>setTimeout(resolve,150));
           }
@@ -253,6 +253,7 @@ async function compatibleUpgrade(today, answer, draft) {
     await api("/" + id, "PUT", { enabled: true });
     await expectStatus("active");
     await goto(today);
+    await click("Exercises");
   };
   const checkGrade = async () => {
     await click("Assess");
@@ -310,6 +311,9 @@ async function theme(name, mode) {
     if (!response.ok) throw Error(await response.text());
   }, name);
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("html." + mode + " .rl-companion");
+  await screenshot("overview-" + mode);
+  await click("Exercises");
   await page.waitForSelector("html." + mode + " .rl [name=goal]");
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Learn"));
 }
@@ -426,7 +430,8 @@ try {
   await native("Enabled with Session Notes");
   const today = "/plugins/" + id + "/today";
   await goto(today);
-  await page.waitForSelector(".rl", { visible: true });
+  await page.waitForSelector(".rl-companion", { visible: true });
+  await click("Exercises");
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Learn"));
   await screenshot("today");
   if (process.env.LH_DESKTOP_SMOKE === "1") await desktop(today);
@@ -501,12 +506,14 @@ try {
   };
   await inspect();
   await page.reload({ waitUntil: "domcontentloaded" });
+  await click("Exercises");
   await page.waitForFunction((sel) => document.querySelector(sel)?.value === "314159", {}, answer);
   await page.goto("about:blank");
   await stopOwnedSmokeServer(server);
   server = undefined;
   await start();
   await goto(today);
+  await click("Exercises");
   await page.waitForFunction((sel) => document.querySelector(sel)?.value === "314159", {}, answer);
   await expectStatus("active");
   assert.doesNotMatch(await page.$eval(".rl", (e) => e.innerText), /Just tell me|Hint|Read explanation/);

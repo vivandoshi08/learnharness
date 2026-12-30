@@ -58,6 +58,12 @@ export function activate(ctx: PluginBackendContext) {
   });
   let running: AbortController | undefined;
   const selectPrompt = coach(ctx);
+  // Emit after durable publication only. The shared events channel must never
+  // carry a learner's answers, prompts, source code or check results.
+  function changed<T extends { revision: number }>(result: T) {
+    ctx.events.emit("changed", { revision: result.revision });
+    return result;
+  }
   void transact(ctx.storage, (s) => s.runner, false)
     .then((enabled) => (enabled ? recover() : undefined))
     .catch(() => {});
@@ -130,8 +136,9 @@ export function activate(ctx: PluginBackendContext) {
           true,
           expected,
         );
+        changed(state);
         const response = await selectPrompt(state, c, controller.signal);
-        return await transact(
+        const snapshotAfterCoach = await transact(
           ctx.storage,
           (s) => {
             const t = s.task!;
@@ -147,6 +154,7 @@ export function activate(ctx: PluginBackendContext) {
           true,
           expected + 1,
         );
+        return changed(snapshotAfterCoach);
       } finally {
         running = undefined;
       }
@@ -177,7 +185,7 @@ export function activate(ctx: PluginBackendContext) {
         const advanced = c.advanced === true;
         const result = await run(id, code, signal, advanced);
         const family = (advanced ? "transfer-" : "build-") + id;
-        return await transact(
+        const snapshotAfterRun = await transact(
           ctx.storage,
           (s) => {
             const p = projectFor(s),
@@ -209,6 +217,7 @@ export function activate(ctx: PluginBackendContext) {
           true,
           expected,
         );
+        return changed(snapshotAfterRun);
       } finally {
         running = undefined;
       }
@@ -233,8 +242,7 @@ export function activate(ctx: PluginBackendContext) {
       true,
       expected,
     );
-    if (op !== "draft") ctx.events.emit("changed", { revision: result.revision });
-    return result;
+    return op === "draft" ? result : changed(result);
   });
   return () => {
     running?.abort();

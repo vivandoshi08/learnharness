@@ -1,8 +1,10 @@
+import { follow } from "./live.ts";
+import { notebook, notebookState } from "./notebook.ts";
 import { attachPreview, renderProse } from "./math.ts";
 import type { PluginFrontendContext } from "learnharness-plugin-api";
 import type { Snapshot } from "./backend.ts";
 type Args = Record<string, unknown>;
-const pages = ["Today", "Build", "Discover", "Journal", "Assess", "Progress", "Settings"];
+const pages = ["Today", "Build", "Discover", "Journal", "Assess", "Progress", "Settings", "Overview"];
 const names = (key: string) => key.replace(/([A-Z])/g, " $1").replace(/^./, (x) => x.toUpperCase());
 function download(name: string, body: string) {
   const a = document.createElement("a"),
@@ -23,6 +25,7 @@ function mount(
   root.className = "rl";
   host.append(root);
   const side = start === "Panel";
+  const book = notebookState();
   // The host reserves Tab. Keep navigation local to this mounted surface.
   root.tabIndex = -1;
   root.setAttribute("role", "region");
@@ -42,7 +45,9 @@ function mount(
       )
         return;
       const controls = Array.from(
-        root.querySelectorAll<HTMLElement>("button:not(:disabled),input,select,textarea,summary"),
+        root.querySelectorAll<HTMLElement>(
+          "button:not(:disabled),input,select,textarea,summary,svg [role=button]",
+        ),
       ).filter((node) => node.getClientRects().length);
       if (!controls.length) return;
       event.preventDefault();
@@ -149,24 +154,140 @@ function mount(
       .catch(error);
     return chain;
   }
+  // If a separate client starts a check, keep edited fields in memory only.
+  // Stale forms may be copied after the check, never submitted over a newer revision.
+  const edited = new Set<HTMLInputElement | HTMLTextAreaElement>();
+  let interrupted: { profile: string; page: string; fields: [string, string][] } | undefined;
+  body.addEventListener(
+    "input",
+    (event) => {
+      const field = event.target;
+      if (
+        (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+        field.name &&
+        !["file", "password", "checkbox"].includes(field.type)
+      )
+        edited.add(field);
+    },
+    { capture: true, signal },
+  );
+  function sync(revision?: number) {
+    chain = chain
+      .then(async () => {
+        if (signal.aborted || (revision !== undefined && revision <= data?.revision)) return;
+        const response = await call<Snapshot>("read");
+        if (signal.aborted) return;
+        if (page !== "Overview" && data) {
+          if (response.revision === data.revision) return;
+          const sameCheck =
+            (data.task && data.task.id === response.task?.id) ||
+            (data.active && data.active.id === response.active?.id);
+          if (!response.view && data.view && edited.size) {
+            interrupted = {
+              profile: data.view.profile,
+              page,
+              fields: [...edited].filter((f) => f.isConnected && f.value).map((f) => [f.name, f.value]),
+            };
+          }
+          // Never silently rebase an editor over an external write.
+          if (
+            (!side || edited.size) &&
+            ((response.view && data.view && response.view.profile === data.view.profile) || sameCheck)
+          ) {
+            notice.textContent = "T3 changed this session. Copy unsaved work before reloading.";
+            button(notice, "Reload", () => send("read"));
+            return;
+          }
+          if (!side) page = "Overview";
+          clearTimeout(timer);
+        }
+        const scroll = root.scrollTop;
+        const panes = [".rl-paper", ".rl-tree", ".rl-outline"].map(
+          (selector) => [selector, body.querySelector(selector)?.scrollTop ?? 0] as const,
+        );
+        const search = body.querySelector<HTMLInputElement>(".rl-tree input");
+        const position = search && search === document.activeElement ? search.selectionStart : null;
+        const open = new Set(
+          [...body.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-key")),
+        );
+        const focused = document.activeElement;
+        const key = focused?.closest("details")?.getAttribute("data-key");
+        const label = body.contains(focused) && focused?.tagName === "BUTTON" ? focused.textContent : null;
+        notice.replaceChildren();
+        data = response;
+        render(true);
+        for (const box of body.querySelectorAll("details[data-key]")) {
+          if (open.has(box.getAttribute("data-key"))) box.setAttribute("open", "");
+          if (key === box.getAttribute("data-key"))
+            box.querySelector("summary")?.focus({ preventScroll: true });
+        }
+        if (label)
+          [...body.querySelectorAll("button")]
+            .find((b) => b.textContent === label)
+            ?.focus({ preventScroll: true });
+        if (data.view) {
+          root.scrollTop = scroll;
+          for (const [selector, y] of panes) {
+            const pane = body.querySelector(selector);
+            if (pane) pane.scrollTop = y;
+          }
+          if (position !== null) {
+            const query = body.querySelector<HTMLInputElement>(".rl-tree input");
+            query?.focus({ preventScroll: true });
+            query?.setSelectionRange(position, position);
+          }
+        }
+      })
+      .catch(error);
+    return chain;
+  }
   function go(target: string) {
+    if (target === "Overview") {
+      book.tab = "home";
+      return send("read", {}, target);
+    }
     page = target;
     render();
   }
-  function render() {
+  function render(background = false) {
     draw();
-    if (!side && !root.contains(document.activeElement)) {
+    if (!background && !side && !root.contains(document.activeElement)) {
       const target =
-        body.querySelector<HTMLElement>("nav [aria-current]") ??
+        body.querySelector<HTMLElement>(".rl-tabs [aria-current],nav [aria-current]") ??
         body.querySelector<HTMLElement>("textarea,button");
       target?.focus({ preventScroll: true });
     }
-    if (!side) small("Alt / Option + ↑ ↓ moves focus · Space activates");
+    if (!side && page !== "Overview") small("Alt / Option + ↑ ↓ moves focus · Space activates");
   }
   function draw() {
+    edited.clear();
     body.replaceChildren();
     root.scrollTop = 0;
     const { task: t, view: v, active } = data;
+    body.classList.toggle("rl-wide", page === "Overview" && !!v);
+    if (page === "Overview" && (active || t)) {
+      const check = el("div", "", body, "rl-check");
+      small("T3   /   IN PROGRESS", check);
+      el(
+        "h1",
+        active
+          ? "Independent teach-back"
+          : t?.mode === "assess"
+            ? "Independent assessment"
+            : t?.stage === "placement"
+              ? "Placement"
+              : "Practice",
+        check,
+      );
+      if (t)
+        text(
+          t.status === "submitted" ? "Answers sealed" : "Question " + (t.index + 1) + " of " + t.total,
+          check,
+        );
+      small("Continue in T3. Your overview will return when this check ends.", check);
+      button(check, "Exercises", () => go("Today"));
+      return;
+    }
     if (active) {
       heading("Independent teach-back");
       if (side) return;
@@ -305,7 +426,7 @@ function mount(
     const latest = discussion.at(-1);
     const pending = latest?.answer === undefined ? latest : undefined;
     if (replyDraft?.id !== pending?.id) replyDraft = undefined;
-    if (!side) {
+    if (!side && page !== "Overview") {
       const nav = el("nav", "", body);
       for (const p of pages) {
         const b = button(nav, p, () => go(p));
@@ -313,6 +434,24 @@ function mount(
       }
     }
     if (v.recovery) text(v.recovery);
+    if (interrupted?.profile !== v.profile) interrupted = undefined;
+    if (interrupted?.fields.length) {
+      const box = details("Unsaved " + interrupted.page + " draft · copy before closing");
+      box.className = "rl-interrupted";
+      box.dataset.key = "interrupted";
+      for (const [key, value] of interrupted.fields) {
+        small(names(key), box);
+        el("pre", value, box);
+      }
+      button(box, "Dismiss draft", () => {
+        interrupted = undefined;
+        box.remove();
+      });
+    }
+    if (page === "Overview") {
+      notebook(body, v, book, go, sync);
+      return;
+    }
     if (v.feedback && page !== "Discover") el("div", v.feedback, body, "rl-feedback");
     const choose = () => {
       const f = select(body, "Focus", options, v.focus);
@@ -655,6 +794,8 @@ function mount(
             if (turn.assisted) small("Received help", entry);
             if (turn.feedbackAt) small("Feedback after response", entry);
             if (turn.note) text(turn.note, entry);
+            if (turn.gap) text("Tutor observation · " + turn.gap, entry);
+            if (turn.resolves) small("Addressed an earlier observation", entry);
           }
         };
       }
@@ -1121,12 +1262,7 @@ function mount(
   }
   small("Opening local work…");
   void send("read");
-  if (side) {
-    const off = ctx.onNotification(() => {
-      if (!signal.aborted) void send("read");
-    });
-    signal.addEventListener("abort", off, { once: true });
-  }
+  follow(ctx, signal, sync);
   signal.addEventListener(
     "abort",
     () => {
@@ -1141,7 +1277,7 @@ export function activate(ctx: PluginFrontendContext) {
     ctx.registerView({
       id: name.toLowerCase(),
       name: name === "Today" ? "Research Learning" : name,
-      mount: (host, signal) => mount(ctx, host, signal, name),
+      mount: (host, signal) => mount(ctx, host, signal, name === "Today" ? "Overview" : name),
     });
   ctx.registerSettings((host, signal) => mount(ctx, host, signal, "Settings"));
   const panel = ctx.registerSidePanel({

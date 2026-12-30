@@ -214,9 +214,19 @@ export function restore(
       return true;
     })
     .map((t) => ({ ...t, imported: true as const }));
+  // An imported resolution can only close an imported observation. Preserve
+  // the answer even if its source was skipped as a duplicate during this merge.
+  const incomingIds = new Set(turns.map((t) => t.id));
+  for (const t of turns) {
+    if (t.resolves && !incomingIds.has(t.resolves)) {
+      delete t.resolves;
+      conflicts++;
+    }
+  }
   // Keep any local question last and open. Restored prose stays ungraded.
   if (turns.length)
     patch.dialogue = pending ? [...local.slice(0, -1), ...turns, local.at(-1)!] : [...local, ...turns];
+  if (patch.dialogue) requireField(validDialogue(patch.dialogue));
   const families = new Set(
     [...units.flatMap((u) => [...u.exam, ...(u.final ?? [])]), ...integrative].map((i) => i.family),
   );

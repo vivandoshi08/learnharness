@@ -92,6 +92,23 @@ try {
   });
   await page.setViewport({ width: 1100, height: 830 });
   await page.goto(origin + "/plugins/research-learning/today", { waitUntil: "domcontentloaded" });
+  const click = async (label) =>
+    page.evaluate((label) => {
+      const b = [...document.querySelectorAll(".rl button")].find((el) => el.innerText === label);
+      if (!b || b.disabled) throw Error("Missing " + label);
+      b.click();
+    }, label);
+  const overview = async (text) =>
+    page.waitForFunction(
+      (value) =>
+        document.querySelector(".rl-companion")?.innerText.toLowerCase().includes(value.toLowerCase()),
+      { timeout: 8000 },
+      text,
+    );
+  await overview(ask.topic);
+  assert.equal(await page.$('.rl textarea[name="reply"]'), null);
+  await page.waitForSelector(".rl-note .katex-display .katex", { visible: true });
+  await click("Exercises");
   await page.waitForSelector('.rl textarea[name="reply"]', { visible: true });
   await page.waitForSelector(".rl .katex-display .katex", { visible: true });
   assert.equal(await page.$$eval(".rl .katex", (nodes) => nodes.length), 2);
@@ -115,12 +132,6 @@ $$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{squar
     await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, "lh-math-narrow.png") });
   await page.setViewport({ width: 1100, height: 830 });
   await page.type('.rl input[name="confidence"]', "0");
-  const click = async (label) =>
-    page.evaluate((label) => {
-      const b = [...document.querySelectorAll(".rl button")].find((el) => el.innerText === label);
-      if (!b || b.disabled) throw Error("Missing " + label);
-      b.click();
-    }, label);
   await click("Save response");
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Response saved"));
   client(read, /Stop the running study app/, ["--upgrade"]);
@@ -143,7 +154,9 @@ $$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{squar
   const third = client({
     ...ask,
     revision: second.revision,
-    question: 'What would falsify that hypothesis? Keep `$raw$` literal. <img id="math-injection" src="/invalid">',
+    topic: "Testing a hypothesis",
+    question:
+      'What would falsify that hypothesis? Keep `$raw$` literal. <img id="math-injection" src="/invalid">',
   });
   await click("Refresh from T3");
   await page.waitForSelector('.rl textarea[name="reply"]');
@@ -160,14 +173,120 @@ $$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{squar
     revision = r.revision;
     return r;
   };
+  await click("Overview");
+  await overview(third.dialogue.at(-1).topic);
+  const map = '.rl-companion details[data-key="map-loss"]';
+  await page.$eval(map, (e) => {
+    e.open = true;
+  });
+  const topic = "Checking prediction errors";
+  const gap = "Distinguish cancellation of signed errors from accurate predictions.";
+  const advance = {
+    id: third.dialogue.at(-1).id,
+    answer: "I would average all of the signed errors.",
+    confidence: "0",
+    gap,
+    topic,
+    question: String.raw`If $e_i = \hat{y}_i - y_i$, how would your rule score these two errors?
+$$e_1=+3,\qquad e_2=-3$$`,
+  };
+  const advanced = send("advance", advance);
+  assert.equal(advanced.revision, third.revision + 1);
+  assert.equal(advanced.dialogue.at(-2).confidence, 0);
+  assert.equal(advanced.dialogue.at(-2).gap, gap);
+  assert.equal(advanced.dialogue.at(-1).topic, topic);
+  client({ op: "advance", ...advance, revision: third.revision }, /profile changed/);
+  assert.equal(client({ ...read, section: "progress" }).map.find((x) => x.id === "loss").level, null);
+  // A real T3 write must reach the open tab without clicking refresh or changing focus.
+  await overview(topic);
+  await overview(gap);
+  assert.ok(await page.$eval(map, (e) => e.open), "live update closed the skill details");
+  await page.$eval(map, (e) => {
+    e.open = false;
+  });
+  for (const [width, height, name] of [
+    [1100, 830, "lh-companion"],
+    [430, 800, "lh-companion-narrow"],
+  ]) {
+    await page.setViewport({ width, height });
+    await page.waitForFunction(() => document.querySelector(".rl")?.clientWidth > 350);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    assert.ok(await page.$eval(".rl", (e) => e.scrollWidth <= e.clientWidth + 2), name + " overflowed");
+    if (process.env.LH_SCREENSHOTS)
+      await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, name + ".png") });
+  }
+  await page.setViewport({ width: 1100, height: 830 });
+  console.log("Companion · atomic T3 update, visible gap, skill details preserved, no mastery credit");
+  await page.waitForSelector(".rl-note .katex-display", { visible: true });
+  await page.click('.rl-tools [aria-label="Search notes"]');
+  await page.type(".rl-tree input", "square yards");
+  assert.equal((await page.$$(".rl-results button")).length, 1);
+  await page.click(".rl-results button");
+  await page.waitForSelector(".rl-note .katex-display", { visible: true });
+  assert.equal((await page.$$(".rl-note .katex")).length, 4);
+  assert.equal((await page.$$(".rl-tab")).length, 2);
+  await page.click('.rl-tools [aria-label="Files"]');
+  await page.click('.rl-tools [aria-label="Graph view"]');
+  assert.equal((await page.$$(".rl-note .rl-graph [data-unit]")).length, 8);
+  await page.$eval('.rl-note [data-unit="attention"]', (e) => e.focus());
+  await page.keyboard.press("Enter");
+  assert.equal(await page.$eval(".rl-note h1", (el) => el.innerText), "Attention");
+  await page.click('.rl-tab [aria-label="Close Attention"]');
+  await page.click('.rl-tab [data-note="home"]');
+  await page.click('.rl-jumps [aria-label="Skill map"]');
+  assert.ok(await page.$eval(".rl-paper", (e) => e.scrollTop > 0));
+  await page.setViewport({ width: 430, height: 800 });
+  await page.waitForSelector(".rl-files", { hidden: true });
+  await page.click('.rl-tabs [aria-label="Toggle files"]');
+  await page.waitForSelector(".rl-files", { visible: true });
+  await page.click('.rl-files [data-note="attention"]');
+  await page.waitForSelector(".rl-files", { hidden: true });
+  await page.click('.rl-tab [data-note="home"]');
+  await page.setViewport({ width: 1100, height: 830 });
+  await overview(topic);
+  assert.equal(client(read).revision, advanced.revision);
+  console.log("Notebook · live math, search, tabs, graph keyboard navigation, outline and narrow drawer");
   send("close-question");
+  const sourceFile = "small-model.py";
+  const starter = "# Exercise\nvalues = [1, 2]\n";
+  const coding = send("ask", {
+    topic: "Implement",
+    question: "How would you total these values?",
+    editor: { name: sourceFile, starter, open: false },
+  });
+  const id = coding.dialogue.at(-1).id;
+  assert.equal(coding.dialogue.at(-1).notebook, sourceFile);
+  assert.equal(coding.editor.created, true);
+  assert.equal(coding.editor.opened, false);
+  await overview(sourceFile);
+  const code = "# Learner draft\nfor value in values:\n    print(value)\n";
+  fs.writeFileSync(coding.editor.path, code);
+  assert.equal(send("editor", { id, sourceFile, starter, open: false }).created, false);
+  assert.equal(send("read-file", { sourceFile }).code, code);
+  client({ op: "reply", sourceFile, id, revision }, /relay/);
+  const response = send("reply", { id, sourceFile, relay: "learner" });
+  assert.ok(response.dialogue.at(-1).answer.includes(code));
+  assert.equal(response.companion.active.checks, 0);
+  await page.waitForFunction(
+    (rev) => document.querySelector(".rl-status")?.innerText.includes("checkpoint " + rev),
+    {},
+    revision,
+  );
+  await page.click('.rl-tree [data-note="' + id + '"]');
+  assert.equal(await page.$eval(".rl-note pre", (el) => el.textContent), code);
+  await page.click('.rl-tab [data-note="home"]');
+  console.log("Editor · reusable starter, exact saved source, guarded relay, ungraded notebook");
   const learn = send("learn");
   assert.equal(learn.task.stage, "placement");
   send("pause");
   assert.equal(send("practice").task.mode, "practice");
   send("skip");
   assert.ok(send("build", { section: "build" }).codeBrief);
-  assert.ok(send("save", { section: "build", plan: "Compare predictions", code: "# draft" }).project.plan);
+  assert.equal(
+    send("save", { section: "build", id: "loss", sourceFile, relay: "learner", plan: "Compare predictions" })
+      .project.code,
+    code,
+  );
   const proposal = Object.fromEntries(
     "assumptions priorKnowledge mechanism alternativeOrReason prediction intervention controls falsification baseline dataset seed codeRevision"
       .split(" ")
@@ -179,14 +298,24 @@ $$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{squar
     send("scale", { id: exp.id, steps: "3", section: "discover" }).experiments.at(-1).runs.length,
     1,
   );
+  await page.waitForSelector(".rl-companion", { visible: true });
   const check = send("exam", { section: "history" });
   assert.equal(check.task.mode, "assess");
+  await page.waitForSelector(".rl-check", { visible: true, timeout: 8000 });
+  assert.equal(await page.$(".rl-companion"), null);
+  assert.doesNotMatch(
+    await page.$eval(".rl", (e) => e.textContent),
+    /hypothesis|My own|cancellation|Synthetic/,
+  );
   for (const section of ["progress", "history", "build", "all"]) {
     const view = client({ ...read, section });
     assert.equal(view.dialogue, undefined);
+    assert.equal(view.companion, undefined);
     assert.equal(view.task.id, check.task.id);
     assert.doesNotMatch(JSON.stringify(view), /hypothesis|My own|explanation|rubric|Synthetic|draft/);
   }
+  client({ op: "read-file", sourceFile, revision }, /active check/);
+  client({ op: "editor", sourceFile, revision, open: false }, /active check/);
   client({ op: "next", answer: "agent guess", revision }, /relay/);
   client({ op: "assist", revision, note: "test" }, /Submit or leave/);
   client({ op: "export", revision }, /Finish or pause/);
@@ -197,13 +326,33 @@ $$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{squar
     "submitted",
   );
   send("grade");
-  const secondExam = send("exam");
+  await overview(gap);
+  await click("Exercises");
+  await click("Build");
+  const draftCode = "# unsaved synthetic code";
+  await page.type('.rl textarea[name="code"]', draftCode);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForFunction(
+    (s) => document.querySelector('.rl textarea[name="code"]')?.value.includes(s),
+    {},
+    draftCode,
+  );
+  send("final");
+  await page.waitForSelector(".rl-check", { visible: true, timeout: 8000 });
+  assert.doesNotMatch(await page.$eval(".rl", (e) => e.textContent), /unsaved synthetic|cancellation/);
+  send("leave");
+  await overview(gap);
+  await page.waitForSelector(".rl-interrupted");
+  assert.ok((await page.$eval(".rl-interrupted pre", (e) => e.textContent)).includes(draftCode));
+  console.log("Interrupted editor · hidden during final and recoverable after leaving");
+  const secondExam = send("exam", { id: "loss" });
+  assert.deepEqual(inference, []);
   assert.deepEqual(errors, []);
   await browser.close();
   await stop();
   assert.equal(client(read).task.id, secondExam.task.id);
   send("leave");
-  assert.equal(client({ ...read, section: "history" }).dialogue.length, 2);
+  assert.equal(client({ ...read, section: "history" }).dialogue.length, 4);
   console.log("T3 · all five modes, sealed checks, history restored after app shutdown");
 } finally {
   await browser?.close();

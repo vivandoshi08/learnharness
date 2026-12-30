@@ -194,7 +194,7 @@ function pairLevel(a: Check, b: Check): Level {
   return 4;
 }
 
-const reviewed = (e: Evidence) =>
+export const reviewed = (e: Evidence) =>
   !e.provisional &&
   e.evaluator !== "model" &&
   !e.revealed &&

@@ -38,3 +38,8 @@ Branch `research-learning/integration`. Code freeze `49273e0c`. See [verificatio
 |T2|Engine, UI|R01–24|VERIFIED|Persistent discussion, no automatic credit, portable, absent during exams|tests/dialogue.test.ts, screenshots/lh-t3.png|
 |T3|Lead|T1–2|VERIFIED|Use the same engine with or without a running browser, reject stale writes, support five modes|tests/study.mjs and packaged tests/browser.mjs|
 |T4|Lead, QA|T3|VERIFIED|Render LaTeX in prompts and discussion, preview learner math, preserve source and code|tests/math.test.ts, tests/study.mjs, screenshots/lh-math-narrow.png|
+|T5|Dialogue|T3|IN_REVIEW|Save an answer, provisional observation and next prompt atomically without mastery credit|Pending dialogue fixtures|
+|T6|Lead|T5|IN_REVIEW|Shared T3 + Overview recommendation, review, evidence, current topic and project context|Pending companion fixtures|
+|T7|Sync, QA|T6|IN_REVIEW|Live change delivery, exam privacy, responsive and classic exercise paths|Pending study and package journeys|
+|T8|Lead, graph|T6–7|IN_REVIEW|Obsidian-style notebook, searchable study notes, tabbed reading, LaTeX, outline, linked units and keyboard graph|Synthetic Chrome notebook journey|
+|T9|Lead, file QA|T5|IN_REVIEW|Prompt a private editor, recover saved work without overwriting, preserve indentation, deny all file operations during a check|tests/editor.test.ts and tests/study.mjs|

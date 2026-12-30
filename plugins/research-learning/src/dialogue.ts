@@ -18,6 +18,9 @@ export type Turn = {
   feedbackAt?: string;
   confidence?: number;
   note?: string;
+  gap?: string;
+  resolves?: string;
+  notebook?: string;
   imported?: true;
 };
 
@@ -33,9 +36,15 @@ const keys = new Set([
   "feedbackAt",
   "confidence",
   "note",
+  "gap",
+  "resolves",
+  "notebook",
   "imported",
 ]);
 const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !!v.trim();
+
+const validName = (v: unknown): v is string =>
+  typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,79}\.(py|md)$/.test(v);
 
 function timestamp(v: string, earliest: string) {
   return text(v, 24) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v && v >= earliest;
@@ -43,6 +52,7 @@ function timestamp(v: string, earliest: string) {
 
 export function validDialogue(value: unknown): value is Turn[] {
   const ids = new Set<string>();
+  const open = new Map<string, Turn>();
   return (
     Array.isArray(value) &&
     value.every((t: Turn, i) => {
@@ -57,6 +67,16 @@ export function validDialogue(value: unknown): value is Turn[] {
       )
         return false;
       ids.add(t.id);
+      if (t.gap !== undefined) {
+        if (!t.answer || !text(t.gap, 400) || t.resolves !== undefined) return false;
+        open.set(t.id, t);
+      }
+      if (t.resolves !== undefined) {
+        const prior = open.get(t.resolves);
+        if (!t.answer || t.assisted || !prior || prior.skill !== t.skill || prior.imported !== t.imported)
+          return false;
+        open.delete(t.resolves);
+      }
       return (
         text(t.at, 24) &&
         Number.isFinite(Date.parse(t.at)) &&
@@ -67,6 +87,7 @@ export function validDialogue(value: unknown): value is Turn[] {
           (t.answer !== undefined && !!t.note && timestamp(t.feedbackAt, t.answeredAt ?? t.at))) &&
         text(t.topic, 160) &&
         text(t.question, 4000) &&
+        (t.notebook === undefined || validName(t.notebook)) &&
         typeof t.assisted === "boolean" &&
         (t.imported === undefined || t.imported === true) &&
         (t.note === undefined ? !t.assisted : text(t.note, 8000)) &&
@@ -78,13 +99,50 @@ export function validDialogue(value: unknown): value is Turn[] {
   );
 }
 
+function questionTurn(s: State, c: Input, now: string): Turn {
+  const topic = field(c, "topic", 160, true);
+  const question = singleQuestion(field(c, "question", 4000, true));
+  const notebook = c.notebook;
+  if (notebook !== undefined && !validName(notebook)) throw Error("Invalid notebook name.");
+  return {
+    id: randomUUID(),
+    at: now,
+    skill: s.focus,
+    topic,
+    question,
+    assisted: false,
+    ...(typeof notebook === "string" ? { notebook } : {}),
+  };
+}
+
+function assist(s: State, turn: Turn, now: string) {
+  if (turn.answer === undefined) turn.assisted = true;
+  else turn.feedbackAt = now;
+  // Tie help to the question's original unit, even if the learner changed focus.
+  disclose(s, turn.skill, "general", now, "dialogue help");
+  // A paused or skipped exercise can be copied into a discussion. It stays
+  // assisted on resumption. Never compare arbitrary text with held-out exams.
+  const normalize = (q: string) => q.trim().replace(/\s+/g, " ").toLowerCase();
+  const prompt = normalize(turn.question);
+  for (const u of units) {
+    for (const item of [...u.practice, u.transfer, ...reviews(u.id)]) {
+      if (normalize(item.question) === prompt) disclose(s, u.id, item.family, now, "dialogue help");
+    }
+  }
+}
+
 export function dialogue(s: State, c: Input, now: string) {
   const turn = s.dialogue?.at(-1);
+  if (
+    c.op !== "advance" &&
+    c.op !== "reply" &&
+    (c.gap !== undefined || c.resolves !== undefined || c.feedback !== undefined)
+  )
+    throw Error("Record observations and feedback with a response.");
   if (c.op === "ask") {
     if (turn && turn.answer === undefined) throw Error("Answer or close the pending question first.");
-    const topic = field(c, "topic", 160, true);
-    const question = singleQuestion(field(c, "question", 4000, true));
-    (s.dialogue ??= []).push({ id: randomUUID(), at: now, skill: s.focus, topic, question, assisted: false });
+    const next = questionTurn(s, c, now);
+    (s.dialogue ??= []).push(next);
     return;
   }
   // After an answer, require its exact ID for feedback. Never rewrite the response
@@ -92,42 +150,57 @@ export function dialogue(s: State, c: Input, now: string) {
   if (
     !turn ||
     (turn.answer !== undefined && (c.op !== "assist" || c.id !== turn.id)) ||
-    (c.id !== undefined && c.id !== turn.id)
+    ((c.op === "advance" || c.id !== undefined) && c.id !== turn.id)
   )
     throw Error("No matching pending question. Refresh and try again.");
+  if (c.op === "attach-file") {
+    if (turn.imported || c.id !== turn.id || turn.notebook || !validName(c.notebook))
+      throw Error("Choose an open local question without an attached file.");
+    turn.notebook = c.notebook;
+    return;
+  }
   if (c.op === "close-question") {
     turn.answeredAt = now;
     turn.answer = "";
     return;
   }
-  const note = [turn.note, field(c, "note", 8000, c.op === "assist")].filter(Boolean).join("\n");
+  // Validate the follow-up before recording any part of the exchange.
+  const next = c.op === "advance" ? questionTurn(s, c, now) : undefined;
+  const feedback = field(c, "feedback", 8000, c.feedback !== undefined);
+  const note = [turn.note, field(c, "note", 8000, c.op === "assist"), feedback].filter(Boolean).join("\n");
   if (note.length > 8000) throw Error("Notes can contain up to 8,000 characters per question.");
   if (c.op === "assist") {
-    if (turn.answer === undefined) turn.assisted = true;
-    else turn.feedbackAt = now;
     turn.note = note;
-    // Tie help to the question's original unit, even if the learner changed focus.
-    disclose(s, turn.skill, "general", now, "dialogue help");
-    // A paused or skipped exercise can be copied into a discussion. It stays
-    // assisted on resumption. Never compare arbitrary text with held-out exams.
-    const normalize = (q: string) => q.trim().replace(/\s+/g, " ").toLowerCase();
-    const prompt = normalize(turn.question);
-    for (const u of units) {
-      for (const item of [...u.practice, u.transfer, ...reviews(u.id)]) {
-        if (normalize(item.question) === prompt) disclose(s, u.id, item.family, now, "dialogue help");
-      }
-    }
-    return;
+    return assist(s, turn, now);
   }
   const answer = field(c, "answer", 12000, true);
   const confidence = field(c, "confidence", 16);
+  const gap = field(c, "gap", 400, c.gap !== undefined);
+  if (turn.imported && (gap || c.resolves !== undefined))
+    throw Error("Only local discussion can track gaps.");
+  if (c.resolves !== undefined) {
+    if (turn.assisted || feedback) throw Error("Recheck without help before resolving an observation.");
+    const prior = s.dialogue!.find((t) => t.id === c.resolves);
+    if (
+      gap ||
+      !prior?.gap ||
+      prior.imported ||
+      prior.skill !== turn.skill ||
+      s.dialogue!.some((t) => t.resolves === prior.id)
+    )
+      throw Error("Resolve one open local gap in this unit or record a new gap.");
+  }
   if (confidence) {
     const n = Number(confidence);
     if (!Number.isFinite(n) || n < 0 || n > 100) throw Error("Enter confidence from 0 to 100.");
     turn.confidence = n;
   }
   if (note) turn.note = note;
+  if (gap) turn.gap = gap;
+  if (typeof c.resolves === "string") turn.resolves = c.resolves;
   turn.answeredAt = now;
   turn.answer = answer;
+  if (feedback) assist(s, turn, now);
+  if (next) s.dialogue!.push(next);
   s.feedback = "Response saved for discussion. No grade assigned.";
 }

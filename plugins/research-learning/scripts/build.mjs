@@ -29,6 +29,10 @@ const frontend = await build({
 });
 const allowed = new Set([
   "src/main.ts",
+  "src/live.ts",
+  "src/overview.ts",
+  "src/graph.ts",
+  "src/notebook.ts",
   "src/math.ts",
   "../../node_modules/katex/dist/katex.mjs",
   "node_modules/katex/dist/katex.mjs",

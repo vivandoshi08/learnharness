@@ -4,7 +4,7 @@ An opt-in LearnHarness 0.9.3 community plugin for moving from a prediction to a 
 
 ## Start on this fork
 
-Community plugins run trusted code on your machine. Review the [source](https://github.com/vivandoshi08/learnharness/tree/research-learning/integration/plugins/research-learning) before installation. The command below opts into this plugin in a dedicated local profile. Native profiles are untouched. Node 26 and npm are required. No model, Docker or payment is needed to open Today.
+Community plugins run trusted code on your machine. Review the [source](https://github.com/vivandoshi08/learnharness/tree/research-learning/integration/plugins/research-learning) before installation. The command below opts into this plugin in a dedicated local profile. Native profiles are untouched. Node 26 and npm are required. No model, Docker or payment is needed to open Overview.
 
 From the repository root on macOS or Linux, run:
 
@@ -18,11 +18,15 @@ npm --prefix plugins/research-learning start
 
 Visit http://localhost:3000/plugins/research-learning/today and leave the terminal running. Ctrl+C stops it. Later launches require only the last command. Set PORT to change the port. If the local code has changed, stop the app and export first. Run the last command with `-- --upgrade` to copy the previous dedicated profile into a local backup before replacing the installed bundle. Keep that backup private.
 
-To add to an existing installation instead, use Settings → Community plugins. Enable community packages only if you trust them. With the app stopped, unzip the release into `<learning data>/plugins/research-learning/dist/`. The manifest belongs immediately inside dist. Restart, enable Research Learning, then open the sidebar entry. The host also exposes Today, Journal and Assess as views. Standard Teach and Practice remain available.
+To add to an existing installation instead, use Settings → Community plugins. Enable community packages only if you trust them. With the app stopped, unzip the release into `<learning data>/plugins/research-learning/dist/`. The manifest belongs immediately inside dist. Restart, enable Research Learning, then open the sidebar entry. The host also exposes Research Learning, Journal and Assess as views. Standard Teach and Practice remain available.
 
 ## First session
 
-1. Choose Loss and optimization on Today. Set 15 minutes. Continue through the three placement prompts without looking up the answers. Write a prediction and confidence if useful.
+In this project’s T3 chat say **“Continue my math-to-transformers lesson”**. Study there with your preferred tutor. Overview is a companion to that conversation. Read past questions and answers under Study notes. Search notes, switch tabs or follow a link in Graph view without changing your current lesson. Collapse the native sidebar for more reading space. Expand a skill to see independent checks, inspect a tutor observation to see the answer behind it, or check the review queue. The plugin does not read arbitrary chat history. See [the study guide](../../docs/research-learning/T3.md).
+
+### Optional self-study in the app
+
+1. Open Exercises. Choose Loss and optimization on Today. Set 15 minutes. Continue through the three placement prompts without looking up the answers. Write a prediction and confidence if useful.
 2. Open Progress and distinguish provisional placement from a demonstrated skill. Try Learn, request a hint if needed, then try a new Practice problem without one. Pause saves a detour. A direct answer ends just that item.
 3. In Build, commit your plan and source. Code execution requires the [runner setup](https://github.com/vivandoshi08/learnharness/tree/research-learning/integration/tools/research-runner) and the separate Settings switch. It never falls back to running Python on your Mac. Use a different implementation for the transfer project.
 4. Discover asks for competing accounts and a test before comparison. In Journal, open the fixed scaling experiment after freezing a prediction. That authored arithmetic experiment works without Docker. Describe a negative or inconclusive result honestly.
@@ -52,9 +56,13 @@ Record self-evaluations separately from human rubric reviews. Reviewers enter th
 
 In this checkout, say **“Continue my math-to-transformers lesson”**. Read the [learning plan](../../plans/Math-to-Transformers.md) if you want the full path. Reply in plain language, dictate your reasoning or paste your own code. Say **“show progress”**, **“quiz me”**, **“give me a smaller case”** or **“save state”** when useful. The project instructions route study requests through [the local client](../../docs/research-learning/T3.md). No extra API key or running browser is required.
 
-Today shows a pending T3 question. Save your answer there or in T3. Return to T3 for your next question. Refresh an open page after switching. Journal keeps the discussion and separates hints from later feedback. These notes can guide teaching but grant no automatic grades. T3 receives the turns and study data it reads, subject to your chosen provider. Erasing the plugin profile leaves T3 transcripts, exports and backups alone.
+Overview follows new checkpoints automatically. While a check is active it hides the overview and shows status only. Exercises lets you answer in the app. Editors warn about concurrent changes. If a T3 check interrupts editing, copy the recovered text after the check before leaving the page. Journal keeps the discussion and separates hints from later feedback. These notes can guide teaching but grant no automatic grades. T3 receives the turns and study data it reads, subject to your chosen provider. Erasing the plugin profile leaves T3 transcripts, exports and backups alone.
 
 Stop older launchers before upgrading from 0.1.0. Build the plugin and run `npm --prefix plugins/research-learning run -s study -- --upgrade </dev/null` from the repository root. This backs up a changed installation before upgrading. Use only the dedicated launcher to open its profile.
+
+## Code and longer notes
+
+T3 coding questions open a private Python file in VS Code on macOS. Save it and say **“check my code”**. Ask for **“a notepad”** to use Markdown. T3 provides a direct file link if VS Code is unavailable. Existing files are kept. The client reads saved text when asked and never executes a file directly. Only a requested isolated Build check can run a submission. Files under `.research-learning/notebooks` are independent of plugin export and erasure. They can contain private work.
 
 ## Math
 

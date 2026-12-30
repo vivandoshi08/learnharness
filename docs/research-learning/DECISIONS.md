@@ -9,3 +9,7 @@ Standing approval covers design, implementation and fork pushes. Reviewed upstre
 - Numeric answers establish only objective outcomes. A human supplies a named rubric attestation for a teach-back or discovery judgment. A different mechanism can receive design credit when its evidence supports all criteria. Self-evaluation is recorded separately.
 - The host reserves Tab. Use Option/Alt plus up/down arrows within the plugin and Space to activate. The panel keeps native plan titles separate from evidence. Unknown skills have no meter.
 - CI is scoped to manual dispatch and relevant PRs. No automatic release, network deployment or paid provider job was created.
+
+## T3-first default
+
+The learner approved a companion view with the original exercises available. We kept the existing route and SDK rather than creating a second account, sync store or transcript reader. T3 saves study turns through the same versioned client that works with the app closed. A discussion observation can guide an ungraded probe. After 24 hours the latest discussion in a unit can prompt retrieval until a relevant graded check takes over scheduling. The 24-hour rule is a planning heuristic. No educational improvement is inferred from chat volume.
