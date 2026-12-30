@@ -37,3 +37,4 @@ Branch `research-learning/integration`. Code freeze `49273e0c`. See [verificatio
 |T1|Curriculum|R01|VERIFIED|Four phases, 22 topics, one question at a time, eight app checkpoints|plans/Math-to-Transformers.md, T3.md|
 |T2|Engine, UI|R01–24|VERIFIED|Persistent discussion, no automatic credit, portable, absent during exams|tests/dialogue.test.ts, screenshots/lh-t3.png|
 |T3|Lead|T1–2|VERIFIED|Use the same engine with or without a running browser, reject stale writes, support five modes|tests/study.mjs and packaged tests/browser.mjs|
+|T4|Lead, QA|T3|VERIFIED|Render LaTeX in prompts and discussion, preview learner math, preserve source and code|tests/math.test.ts, tests/study.mjs, screenshots/lh-math-narrow.png|

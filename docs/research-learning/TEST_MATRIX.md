@@ -1,3 +1,7 @@
+# Release evidence · 0.2.1
+
+[Archive](release.json) · [Narrow preview](screenshots/lh-math-narrow.png). Plugin typecheck, lint, 104 tests, study handoff and the packaged Chrome suite passed. One live Docker test skipped. Tests cover four delimiters, inline and display math, matrix, fraction, literal code, currencies, unfinished syntax, untrusted HTML, preview, refresh and Journal. The 0.2.1 → 0.2.2 → 0.2.1 synthetic rollback retained the previous work.
+
 # Release evidence · 0.2.0
 
 [Source and archive hash](release.json) · [Chrome capture](screenshots/lh-t3.png) · [Tutor protocol](T3.md)

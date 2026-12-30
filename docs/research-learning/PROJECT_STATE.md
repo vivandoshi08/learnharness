@@ -1,8 +1,10 @@
-# M7 · shared T3 and app study verified
+# M8 · math rendering verified
 
-**Source freeze** [8ba27372a7363ed704a3f3f5b976c6b049346539](https://github.com/vivandoshi08/learnharness/commit/8ba27372a7363ed704a3f3f5b976c6b049346539) on branch research-learning/integration. This is the latest verified code commit. Later commits contain handoff evidence only. [Release manifest](release.json) and [task register](TASKS.md).
+**Source freeze** [e2cf75183c9ba3c56cc17d24a66278e8ce99c499](https://github.com/vivandoshi08/learnharness/commit/e2cf75183c9ba3c56cc17d24a66278e8ce99c499) on branch research-learning/integration. This is the latest verified code commit. Later commits contain handoff evidence only. [Release manifest](release.json) and [task register](TASKS.md).
 
 **Complete locally.** [T3 study](T3.md), [math-first curriculum](../../plans/Math-to-Transformers.md), five modes, two host session kinds, review and evidence replay, 7 ML units and a conditional probability fixture, optional Docker verification, controlled experiment, preferences, export, migration and removal are integrated. The fork owner is vivandoshi08. Upstream 1527464a and its host defaults are unchanged. The original workspace remains on local main.
+
+**Checks for 0.2.1.** LaTeX, answer preview, Journal and editable source passed in Chrome. Plugin typecheck, lint, packaging, 104 tests and packaged browser suite passed with one live Docker test skipped. See [math screenshot](screenshots/lh-math-narrow.png).
 
 **Checks for 0.2.0.** Plugin build, typecheck, lint, 101 checks, bidirectional T3 and Chrome study, and the packaged browser suite passed. One live Docker check skipped. Independent review led to a disclosure after an answered question, with a regression test. A CLI attestation guards learner submissions.
 
