@@ -53,10 +53,18 @@ export const units:Unit[] = [
       loss("endpoint","transfer","math","For cost 2z², start at z = 3 and subtract 0.5 times the derivative twice. What is z now?",3,"Evaluate the second move using the new sign.","Each step negates z. The magnitude stays constant at this boundary.",true),
       loss("units","transfer","verbal","A through-origin line y = 2x fits a nonzero input perfectly. You record each input as 10x without changing y. What coefficient now fits perfectly?",.2,"Preserve the original product.","The coefficient must satisfy 10w = 2. Its new value is 0.2."),
     ],
+    final:[
+      loss("noise","derive","empirical","A batch sampler chooses one of two gradients, −2 and 4, with equal probability. What is the expected squared gradient?",10,"Square before taking the expectation.","The possible squared values are 4 and 16. Their mean is 10, whereas squaring the mean gives 1."),
+      loss("shrinkage","transfer","math","An instrument uses the same setting w for targets 1 and 5. It pays their mean squared error plus 0.5w². What is the total slope at the origin?",-6,"Separate the data and regularization contributions.","The mean data slope is (−2 − 10)/2. The penalty has zero slope at the origin."),
+    ],
+    teachBack:[
+      {question:"How can a batch have zero gradient even though every prediction is wrong?",rubric:"Derive signed contributions for two opposing errors and show their sum vanishes while squared loss stays positive. Reject claims that stationarity alone proves a global minimum."},
+      {question:"How would you explain an update that keeps crossing a quadratic minimum without ever getting closer?",rubric:"Give a positive-curvature example, derive a signed distance multiplier of −1 and contrast it with a contracting step. Reject an explanation based only on the direction of motion."},
+    ],
     transfer:loss("trajectory","transfer","code","A loop starts with w = 0 and executes w -= 0.1 * (5*w − 10) three times. What weight does it return?",1.75,"Track the distance to the fixed point.","The distance to 2 halves each time, giving 1, 1.5 and 1.75."),
     project:"Implement scalar regression with mean squared error. Compare the analytic gradient to central differences at three weights, then log SGD trajectories at stable and unstable step sizes.",
     discovery:"A sensor starts reporting numbers ten times larger. Targets stay fixed. Which constant update sizes will still let a one-parameter fit settle?",
-    reference:"For squared error, scaling x by ten multiplies curvature by 100. With [1, 2] and [2, 4], the bound shrinks from 0.4 to 0.004 and the optimum from 2 to 0.2. Compare 0.002 and 0.006 from zero. Report overflow as divergence.",
+    reference:"Compare trajectories at two step sizes on either side of the observed stability boundary. Measure how the slope of the gradient changes when the sensor units change. Compare the fitted predictions in the original units and record overflow as divergence.",
     rubric:"Check the averaging convention, signed magnitudes, finite-difference tolerance and strict stability boundary. Control the targets and starting weight.",
   },
   {
@@ -81,6 +89,14 @@ export const units:Unit[] = [
       ad("replay","transfer","code","Run a = x+x, b = a*a, c = b+3*x. At x = 1, what is dc/dx?",11,"Preserve both edges of each repeated operand.","The b branch contributes 2a × 2 = 8 and the last branch contributes 3."),
       ad("zero","transfer","empirical","A device reports the product of two readings, both equal to x − 2. What is the local output slope at x = 2?",0,"Evaluate the unchanged factor in each product-rule term.","Each term contains a zero factor. Both inputs can change while the first-order response vanishes.",true),
       ad("gating","transfer","verbal","A valve passes flow x at pressure x² + 1. Power equals flow times pressure. At flow 3, what is the rate of change of power with flow?",28,"Both flow and pressure vary.","Pressure contributes 3 × 6 and the direct flow change contributes 10."),
+    ],
+    final:[
+      ad("reciprocal","derive","math","For a normalized response r = 1/(1 + x²), what is dr/dx at x = 1?",-.5,"Differentiate the reciprocal as an outer operation.","The derivative is −2x/(1 + x²)², giving −2/4."),
+      ad("exponential","transfer","code","A gate computes y = exp(3*x + 1). At x = −1/3, what sensitivity reaches x from an output sensitivity of one?",3,"Track the scale inside the exponential.","The exponential is 1 at this point. Multiplication by the inner slope gives 3."),
+    ],
+    teachBack:[
+      {question:"Why can visiting a shared node once still give a wrong derivative if you visit it too early?",rubric:"Show a fan-out graph, sum gradients from all children before propagation and identify the lost term in an early visit. Reject a traversal order without a dependency argument."},
+      {question:"How would you detect a gradient engine that silently drops one of two identical operand edges?",rubric:"Use an operation with one input repeated, predict the faulty output derivative and test away from accidental zeros. Reject tests relying only on forward values."},
     ],
     transfer:ad("multihead","transfer","code","Two heads output 3x − 1 and x + 2. What is the slope of the sum of their squares at x = 1?",18,"Backpropagate each head separately.","The contributions are 2 × 2 × 3 and 2 × 3 × 1."),
     project:"Implement scalar addition and multiplication on a reverse-mode graph. Check a repeated operand, a shared subgraph and a cancellation against numerical derivatives.",
@@ -111,6 +127,14 @@ export const units:Unit[] = [
       nn("variance","transfer","verbal","A hidden signal with variance 4 passes through a readout that triples it and adds a constant. What is the new variance?",36,"Measure how deviations from the mean change.","Tripling deviations multiplies squared deviations by nine."),
       nn("silent","transfer","code","What gradient reaches w through loss = ReLU(w * (−2) + 1)² at w = 1?",0,"Compute the input to the gate first.","A preactivation of −1 blocks sensitivity despite the nonzero input.",true),
     ],
+    final:[
+      nn("saturation","derive","math","A hidden unit produces y = 2 tanh(3x). Given tanh′(z) = 1 − tanh²(z), what is its slope at zero?",6,"Account for both gain factors.","At zero the nonlinear derivative is one. The remaining gains multiply to six."),
+      nn("symmetry","transfer","verbal","A sensor sums ReLU(x) and ReLU(−x) before averaging over inputs −2 and 2. What is its mean output?",2,"Identify which unit passes each input.","The sum computes absolute value. Both inputs produce 2."),
+    ],
+    teachBack:[
+      {question:"How can a hidden unit with nonzero weights have zero gradient on every example in a batch?",rubric:"Trace the chain rule through a strictly inactive ReLU and show which parameter gradients vanish. Reject an argument that all zero gradients imply zero training error."},
+      {question:"How could two hidden units stay identical through every training step even on varied inputs?",rubric:"Construct identical incoming and outgoing parameters with deterministic symmetric updates. Explain how a perturbation would break the symmetry. Reject merely observing similar activations."},
+    ],
     transfer:nn("pooling","transfer","empirical","Two samples give preactivations −2 and 2. If the gate clips negatives to zero before averaging, what is the pooled output?",1,"Order the operations carefully.","Clipping first produces 0 and 2. Averaging first would lose the signal."),
     project:"Train a tiny multilayer perceptron. Save a failed run, inspect activation and gradient statistics, change one suspected cause and rerun with the same seed.",
     discovery:"A small predictor stops improving. What observations could separate a problem present before training from one caused by the first few updates?",
@@ -139,6 +163,14 @@ export const units:Unit[] = [
       lm("path","transfer","verbal","A bird leaves a nest for a tree with probability 0.75. From that tree it reaches a pond with probability 0.5. What is the probability of this exact two-step route?",.375,"The second chance applies only after reaching the tree.","The joint chance along the route is 0.75 × 0.5."),
       lm("geometric","transfer","empirical","A held-out pair of events receives probabilities 0.5 and 0.125. What is the perplexity over these two events?",4,"Perplexity uses a geometric mean probability.","The geometric mean is 0.25. Its reciprocal is 4."),
       lm("unseen","transfer","code","A fresh context has no observed transitions. Under uniform add-one smoothing across five possible symbols, what probability goes to the last symbol?",.2,"Inspect the entire row after smoothing.","Every symbol starts with one count. The result is uniform.",true),
+    ],
+    final:[
+      lm("compression","derive","math","An encoder assigns successive observed symbols probabilities ½, ½, ¼ and ⅛. What is the ideal average code length in bits per symbol?",1.75,"Find the information in the whole message first.","The message needs 1 + 1 + 2 + 3 = 7 bits for four symbols."),
+      lm("saving","transfer","empirical","A model update moves perplexity from 8 to 2. How many bits per token does it save?",2,"Compare the logarithms of the two perplexities.","The average costs are 3 and 1 bits. The saving is two bits."),
+    ],
+    teachBack:[
+      {question:"Why can the loss on a long held-out sequence become infinite from a single transition?",rubric:"Show a zero assigned probability, derive the log-loss limit and explain the cost of smoothing all outcomes. Reject silently dropping the offending transition."},
+      {question:"How could two tokenizers reverse a model ranking measured in bits per token?",rubric:"Construct different token lengths for the same raw test text and compare totals per byte or character. Reject comparing per-token averages without a common unit."},
     ],
     transfer:lm("mixture","transfer","verbal","A radio selects source A with probability 0.6 and source B otherwise. Their chances of emitting a beep are 0.5 and 0.25 respectively. What is the chance of a beep?",.4,"Partition outcomes by source.","The source contributions are 0.3 and 0.1."),
     project:"Tokenize a short corpus, split before counting, train a smoothed bigram model and compare with a unigram baseline. Submit loss in nats per token and divide by ln(2) to report bits.",
@@ -169,6 +201,14 @@ export const units:Unit[] = [
       att("blocked","transfer","visual","A routing table has six senders and six receivers indexed in time. How many cells must be blocked if receivers cannot read later senders?",15,"Count entries strictly above the diagonal.","Blocked counts run from 5 down to 0, summing to 15."),
       att("dilution","transfer","verbal","A reading of 10 has relative weight one. A new reading of zero has four times its weight. What is the normalized combined reading?",2,"The total weight changes when a reading arrives.","The first reading gets one fifth of the total weight."),
     ],
+    final:[
+      att("odds","derive","math","Three keys have scores ln(5), 0 and 100. What is the ratio of the first softmax weight to the second?",5,"Compare weights without computing the full normalizer.","Their shared denominator cancels. The ratio is exp(ln(5) − 0) = 5."),
+      att("masking","transfer","code","A row holds logits [0, ln(3), 50] and values [8, −4, 6]. The last key is forbidden. What normalized output should the row return?",-1,"Apply the visibility rule before normalization.","The permitted contributions are 8/4 and −12/4. The last key has zero weight."),
+    ],
+    teachBack:[
+      {question:"Why is a row with no permitted keys a special case for a normalized read?",rubric:"Explain the zero denominator or undefined subtraction, specify a deliberate fallback and test it. Reject a fallback that silently assigns probability to forbidden keys."},
+      {question:"How could a masked reader leak information even if its final weights on future tokens are zero?",rubric:"Construct normalization before masking or a future-dependent value transformation. Explain a prefix perturbation test that detects the leak. Reject checking only the printed mask."},
+    ],
     transfer:att("expert","transfer","empirical","Two experts predict probabilities 0.3 and 0.9. A router gives the first twice the weight of the second. What is the resulting probability?",.5,"Convert a ratio into shares.","The weighted sum is (2 × 0.3 + 0.9)/3."),
     project:"Write a vectorized masked read and a slow loop. Compare outputs at several lengths, then perturb only future entries and verify prefix invariance.",
     discovery:"A sequence processor must retrieve an earlier value by what it describes, even when its location changes. How could each position select useful information while barred from reading ahead?",
@@ -197,6 +237,14 @@ export const units:Unit[] = [
       dec("batch","transfer","visual","Three independent streams each retain seven tokens in one layer. Each token needs 16 key and 16 value entries. How many entries are stored in all?",672,"Separate streams from time steps.","Three streams times seven positions times 32 entries gives 672."),
       dec("ablation","transfer","empirical","A baseline gives the observed token probability ⅛. A decoder gives ½. By how many bits does the decoder reduce log loss on this token?",2,"Compute the savings in surprise.","The loss drops from three bits to one."),
       dec("permutations","transfer","verbal","A bag of three distinct symbols has a fixed sum of embeddings. How many different orderings collapse to that same sum?",6,"Choose the first symbol and then the second.","There are 3 × 2 × 1 possible orders."),
+    ],
+    final:[
+      dec("reach","derive","visual","Each of three causal layers can read its own position and the previous three. Away from the left edge, how many distinct input positions can affect a final output?",10,"Trace the earliest reachable index backward.","Each layer extends the span by three positions. Include the output position itself for 1 + 9."),
+      dec("normalization","transfer","code","Three blocks each have two independent learned gain vectors of width 12. A final normalization adds one gain and one bias vector, each of width 12. How many trainable normalization scalars are there?",96,"Separate per-block parameters from the final layer.","Six block vectors and two final vectors give 8 × 12 = 96."),
+    ],
+    teachBack:[
+      {question:"Why might removing position embeddings have different effects at the first and third causal layers?",rubric:"Contrast an identical multiset of visible inputs at one query with context-sensitive states from prior layers. Reject a blanket claim that all causal stacks lose all order information."},
+      {question:"How would you expose a decoder that appears to predict perfectly because of a one-token target error?",rubric:"Show the input-target alignment explicitly and propose a copyable random sequence as a negative control. Reject low training loss alone as evidence of correct shifting."},
     ],
     transfer:dec("bytes","transfer","code","At width 128 and length 64, how many bytes does one layer use for a single stream of keys and values at two bytes per scalar?",32768,"Convert stored entries to bytes last.","Two tables each contain 64 × 128 two-byte scalars."),
     project:"Build a tiny decoder block, overfit a single batch, check shifted labels and compare held-out loss with the bigram baseline using the same tokenizer.",
@@ -227,6 +275,14 @@ export const units:Unit[] = [
       exp("factorial","transfer","verbal","Four architectures are each crossed with two data orders and three seeds. How many runs complete this design?",24,"Every combination needs a run.","Four times two times three gives 24."),
       exp("interaction","transfer","empirical","A change raises accuracy from 0.6 to 0.8 on long inputs and 0.6 to 0.7 on short inputs. What is the extra gain on long inputs as a fraction?",.1,"Compare the gains within each subgroup.","The difference of gains is 0.2 − 0.1."),
     ],
+    final:[
+      exp("randomization","derive","empirical","Of 16 equally likely reassignments under a null model, two effects exceed the observed value and one ties it. What is the exact upper-tail probability including ties?",.1875,"Count all outcomes at least as extreme.","The two larger effects and the tie contribute 3 of 16 outcomes."),
+      exp("interval","transfer","math","An effect estimate averages 5 over 16 independent runs with sample standard deviation 4. What is the lower endpoint of a band extending two estimated standard errors either way?",3,"Use the variability of the mean.","The estimated standard error is 4/√16 = 1. Subtracting twice that gives 3."),
+    ],
+    teachBack:[
+      {question:"How can a larger evaluation set leave the uncertainty of a measured effect almost unchanged?",rubric:"Identify correlated or repeated examples, explain the independent sampling unit and propose resampling by that unit. Reject scaling uncertainty by raw row count without independence."},
+      {question:"How could a positive result on every measured run still fail to support the proposed mechanism?",rubric:"Name a concrete confound that predicts the same pattern, propose a discriminating control and state a result that would reverse the conclusion. Reject novelty or causality from repetition alone."},
+    ],
     transfer:exp("outlier","transfer","verbal","A prototype saves one minute in each of three trials but costs seven extra minutes in a fourth. What is the signed mean saving in minutes?",-1,"Account for the size of the largest cost.","The total saving is −4 minutes across four trials.",true),
     project:"Reproduce a decoder comparison with a frozen split and seeds. Change one factor, publish the paired differences locally and defend a narrower claim if evidence is mixed.",
     discovery:"An improvement vanishes on longer examples. Which experiment could separate an effect of length from an effect of which examples ended up in that group?",
@@ -255,6 +311,14 @@ export const units:Unit[] = [
       prob("selection","transfer","empirical","A library has 8 returned books and 18 new books on one cart, plus 40 elsewhere. Given a random book from that cart, what is the chance it is returned to six decimals?",8/26,"Which books can be selected?","Only the 26 on the cart are eligible. The share is 8/26.",true),
       prob("backup","transfer","verbal","A primary route succeeds 90% of the time. Only on failure does a backup run, succeeding in 80% of those cases. What fraction of all trips succeed via backup?",.08,"Identify the chance of reaching the backup.","The backup is reached on 0.1 of trips. Of those it handles 0.8."),
       prob("source","transfer","empirical","A farm supplies 20% of fruit, half of it ripe. Other farms supply the rest with one eighth ripe. Given ripe fruit, what is the probability it came from the first farm?",.5,"Compare contributions to the ripe pool.","Each source contributes 0.1 of all fruit as ripe, giving equal shares."),
+    ],
+    final:[
+      prob("union","derive","math","If P(A) = 0.35, P(B) = 0.55 and P(A and B) = 0.2, what is the probability of at least one event?",.7,"Check how often the overlap was counted.","The sum counts the intersection twice, so subtract 0.2 once."),
+      prob("filter","transfer","verbal","Of all messages, 10% are urgent and flagged while 30% are routine and flagged. These exhaust the flagged messages. What fraction of flagged messages are urgent?",.25,"Restrict the denominator to flagged messages.","The flagged population is 40% of all messages. Its urgent fraction is 10/40."),
+    ],
+    teachBack:[
+      {question:"What breaks in the elementary conditional probability formula when the conditioning event has probability zero?",rubric:"Show that the numerator also vanishes, explain why division is undefined and distinguish this from an impossible outcome under a positive condition. Reject assigning zero automatically."},
+      {question:"How can a detector identify nearly every rare event while most alerts are false alarms?",rubric:"Provide a coherent frequency table with a small base rate, calculate both conditional directions and explain their denominators. Reject a conclusion based solely on sensitivity."},
     ],
     transfer:prob("weather","transfer","verbal","It rains on 40% of days. A path is open on a quarter of wet days and three quarters of dry days. What is the chance it is open?",.55,"Separate wet and dry paths.","The contributions 0.1 and 0.45 sum to 0.55."),
     project:"Draw a two-stage frequency tree for a detector. Verify both conditional directions by counting cases in a synthetic population of 1,000.",

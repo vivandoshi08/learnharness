@@ -315,3 +315,17 @@ test("An early final with a missed synthesis question never schedules an unknown
   assert.ok(!f.projection().activities.some(a=>a.op==="review" && !units.some(u=>u.id===a.id)))
   assert.ok(!f.state().feedback.includes("Course target demonstrated"))
 })
+
+test("Unit exam exhaustion cannot spend the two reserved mixed finals",()=>{
+  const f=fixture()
+  for(let i=0;i<3;i++) {
+    f.sit("loss")
+    f.advance(25)
+  }
+  assert.throws(()=>f.send("exam",{id:"loss"}),/exhaust/i)
+  for(let i=0;i<2;i++) {
+    f.sit("final")
+    assert.ok(f.state().seen.includes(units[0]!.final![i]!.family))
+  }
+  assert.throws(()=>f.send("final"),/exhaust/i)
+})

@@ -101,6 +101,28 @@ test("all keys have independent numerical references",()=>{
   for(const u of units) verify([...u.diagnostic,...u.practice,...u.exam,u.transfer],expected[u.id]!)
   verify(integrative, [1-.25*slope(x=>(mix([0,0],[x,5])-(-3))**2,1), bits(.125)-bits(mix([0,Math.log(3)],[.125,.625]))])
 })
+test("reserved finals have independent keys and reviewed boundary cases",()=>{
+  const finals:Record<string,number[]> = {
+    loss:[mean((-2)**2,4**2),slope(w=>mean((w-1)**2,(w-5)**2)+.5*w*w,0)],
+    autodiff:[slope(x=>1/(x*x+1),1),slope(x=>Math.exp(3*x+1),-1/3)],
+    mlp:[slope(x=>2*Math.tanh(3*x),0),mean(...[-2,2].map(x=>relu(x)+relu(-x)))],
+    bigram:[bits(.5*.5*.25*.125)/4,Math.log2(8)-Math.log2(2)],
+    attention:[Math.exp(Math.log(5))/Math.exp(0),mix([0,Math.log(3)],[8,-4])],
+    decoder:[1+3*(4-1),2*3*12+2*12],
+    research:[(1+2)/16,5-2*(4/Math.sqrt(16))],
+    probability:[.35+.55-.2,.1/(.1+.3)],
+  }
+  for(const u of units) {
+    verify(u.final!,finals[u.id]!)
+    assert.equal(u.teachBack!.length,2)
+    for(const prompt of u.teachBack!) {
+      assert.match(prompt.question,/^[^?]+\?$/u)
+      assert.ok(prompt.rubric.length>70)
+    }
+  }
+  assert.doesNotMatch(units[0]!.reference,/0\.2\b|0\.004\b/)
+})
+
 test("prerequisites are ordered and held-out families do not overlap",()=>{
   assert.equal(course.title,"From gradients to transformer research")
   assert.deepEqual(units.map(u=>u.id),Object.keys(expected))
@@ -120,7 +142,7 @@ test("prerequisites are ordered and held-out families do not overlap",()=>{
       assert.ok(u.exam.filter(x=>x.dimension===dim).length>=2)
     }
     assert.ok(u.exam.some(x=>x.edge))
-    ;[...u.diagnostic,...u.practice,...u.exam,u.transfer].forEach(unique)
+    ;[...u.diagnostic,...u.practice,...u.exam,...u.final!,u.transfer].forEach(unique)
   }
   integrative.forEach(unique)
   assert.equal(tracks.length,4)
