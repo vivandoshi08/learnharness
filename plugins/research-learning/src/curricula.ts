@@ -141,7 +141,7 @@ export const units:Unit[] = [
       lm("unseen","transfer","code","A fresh context has no observed transitions. Under uniform add-one smoothing across five possible symbols, what probability goes to the last symbol?",.2,"Inspect the entire row after smoothing.","Every symbol starts with one count. The result is uniform.",true),
     ],
     transfer:lm("mixture","transfer","verbal","A radio selects source A with probability 0.6 and source B otherwise. Their chances of emitting a beep are 0.5 and 0.25 respectively. What is the chance of a beep?",.4,"Partition outcomes by source.","The source contributions are 0.3 and 0.1."),
-    project:"Tokenize a short corpus, split before counting, train a smoothed bigram model and report held-out bits per token versus a unigram baseline.",
+    project:"Tokenize a short corpus, split before counting, train a smoothed bigram model and compare with a unigram baseline. Submit loss in nats per token and divide by ln(2) to report bits.",
     discovery:"Two messages share an ending but require different next symbols. How could you test which earlier details a predictor needs to keep?",
     reference:"Construct balanced pairs whose suffixes agree but whose first symbol determines the continuation. Compare predictors with several context lengths on held-out pairs and count indistinguishable histories.",
     rubric:"Specify tokenization, isolate held-out counts, normalize each context, state log units and exhibit a pair the fixed context cannot distinguish.",
