@@ -230,6 +230,89 @@ async function screenshot(name) {
   await paint();
   await page.screenshot({ path: path.join(snapshots, "lh-" + name + ".png") });
 }
+// Rehearse the documented local package change, not a catalog download.
+// Only the synthetic manifest patch version changes. Preserve code and schema.
+async function compatibleUpgrade(today, answer, draft) {
+  const backup = path.join(home, "compatible-backup");
+  const manifestPath = path.join(installed, "dist", "manifest.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const upgraded = manifest.version.replace(/\d+$/, (n) => String(Number(n) + 1));
+  assert.notEqual(upgraded, manifest.version);
+  const stop = async () => {
+    await api("/" + id, "PUT", { enabled: false });
+    await expectStatus("disabled");
+    await page.goto("about:blank");
+    await stopOwnedSmokeServer(server);
+    server = undefined;
+  };
+  const open = async (expected) => {
+    await start();
+    await goto("/");
+    await expectStatus("disabled");
+    assert.equal((await api()).plugins.find((p) => p.id === id).manifest.version, expected);
+    await api("/" + id, "PUT", { enabled: true });
+    await expectStatus("active");
+    await goto(today);
+  };
+  const checkGrade = async () => {
+    await click("Assess");
+    await openDetails("graded");
+    const results = await page.$$eval(".rl details[open] p", (elements) =>
+      elements.map((p) => p.innerText).filter((s) => s.includes(" · fail ")),
+    );
+    assert.equal(results.length, 2);
+    await click("Today");
+    return results;
+  };
+  const checkDraft = async () => {
+    await click("Resume loss · placement");
+    await page.waitForSelector(answer, { visible: true });
+    assert.equal(await page.$eval(answer, (el) => el.value), draft);
+  };
+  const before = await checkGrade();
+  await stop();
+  fs.cpSync(installed, backup, { recursive: true });
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: upgraded }));
+  await open(upgraded);
+  assert.deepEqual(await checkGrade(), before);
+  await checkDraft();
+  // Make the newer profile observably different so the restored draft
+  // could not have come from a successful restart of the newer profile.
+  await page.type(answer, " after upgrade");
+  await action("Pause", "pause");
+  await stop();
+  const journal = (dir) => fs.readFileSync(path.join(dir, "data", "journal.jsonl"), "utf8");
+  assert.ok(journal(installed).includes("after upgrade"));
+  assert.ok(!journal(backup).includes("after upgrade"));
+  fs.renameSync(installed, path.join(home, "newer-profile"));
+  fs.cpSync(backup, installed, { recursive: true });
+  await open(manifest.version);
+  assert.deepEqual(await checkGrade(), before);
+  await checkDraft();
+  await action("Pause", "pause");
+  console.log(
+    "Compatible package · " +
+      manifest.version +
+      " → " +
+      upgraded +
+      " → " +
+      manifest.version +
+      " restored grade and paused draft from backup",
+  );
+}
+async function theme(name, mode) {
+  await page.evaluate(async (theme) => {
+    const response = await fetch("/api/settings/appearance", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme }),
+    });
+    if (!response.ok) throw Error(await response.text());
+  }, name);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("html." + mode + " .rl [name=goal]");
+  await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Learn"));
+}
 const sessions = new Map();
 const override = path.join(data, "prompts", "system-prompt.md");
 const custom = "Ask me about a geometric interpretation before a symbolic one.";
@@ -347,6 +430,9 @@ try {
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Learn"));
   await screenshot("today");
   if (process.env.LH_DESKTOP_SMOKE === "1") await desktop(today);
+  await theme("ivory", "light");
+  await screenshot("light");
+  await theme("default", "dark");
   await page.setViewport({ width: 430, height: 800 });
   await delay(500);
   if (await page.$('[aria-label="Close sidebar"]')) await page.click('[aria-label="Close sidebar"]');
@@ -387,7 +473,9 @@ try {
   await screenshot("learn");
   assert.equal(await page.$$(".rl textarea[name=answer]").then((fields) => fields.length), 1);
   assert.doesNotMatch(await page.$eval(".rl", (e) => e.innerText), /Just tell me|Hint/);
-  await click("Pause");
+  const placementDraft = "An unfinished prediction about the sign";
+  await page.type(answer, placementDraft);
+  await action("Pause", "pause");
   await click("Practice");
   await page.waitForSelector(answer, { visible: true });
   await screenshot("practice");
@@ -433,6 +521,7 @@ try {
   console.log(
     "Assessment · keyboard, narrow viewport, autosave, reload, withheld hints and solutions, submission and grading",
   );
+  await compatibleUpgrade(today, answer, placementDraft);
   await click("Progress");
   await screenshot("progress");
   if (process.env.LH_RUNNER_LIVE === "1") {
