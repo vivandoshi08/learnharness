@@ -1,6 +1,7 @@
 import type { PluginStorage, PluginWriteScope } from "learnharness-plugin-api";
 import { fresh, hash, type State } from "./engine.ts";
 import { isEvidence } from "./evidence.ts";
+import { validateTeach } from './teach.ts'
 import { units } from "./curricula.ts";
 
 const JOURNAL = "journal.jsonl";
@@ -79,6 +80,8 @@ function valid(value: unknown): value is State {
       return false;
     new Intl.DateTimeFormat("en", { timeZone: s.zone });
     return (
+      (!s.teach || Array.isArray(s.teach)&&s.teach.every(validateTeach)) &&
+      (!s.disclosures || Array.isArray(s.disclosures)&&s.disclosures.every(d=>[d.skill,d.family,d.at,d.kind].every(text))) &&
       [s.feedback, s.goal, s.milestone, s.deadline, s.recovery ?? ""].every(text) &&
       [s.paused, s.runner, s.recommend, s.history].every((x) => typeof x === "boolean") &&
       [2, 3].includes(s.threshold) &&

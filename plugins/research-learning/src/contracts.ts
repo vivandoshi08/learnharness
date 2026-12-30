@@ -38,6 +38,7 @@ export type Item = {
  tolerance?:number; aliases?:string[]; edge?:boolean
 }
 export type Unit = {
+ final:Item[]; teachBack:{question:string,rubric:string}[]
  id:string; title:string; objective:string; prerequisites:string[]; required:Dimension[]
  diagnostic:Item[]; practice:Item[]; exam:Item[]; explanation:string; project:string
  discovery:string; reference:string; rubric:string; transfer:Item

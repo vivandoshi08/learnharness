@@ -136,7 +136,7 @@ test("Seven units from scalar fitting to research, delayed checks, failed mixed 
   assert.ok(f.projection().map.slice(0,7).every(s=>s.ready))
   assert.ok(!f.projection().activities.some(a=>a.id==="integration" && a.op==="review"))
   f.sit("final")
-  assert.ok(f.state().feedback.includes("Course target demonstrated"))
+  assert.match(f.state().feedback,/Theory final passed. Independent project checks remain/)
   assert.equal(f.state().evidence.at(-1)?.itemId,integrative[1]?.id)
   const seen=f.state().seen
   assert.equal(seen.length,new Set(seen).size)
