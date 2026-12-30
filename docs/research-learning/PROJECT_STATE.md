@@ -1,0 +1,1 @@
+M1 integration. Fork verified, baseline underway, contracts defined. Active streams in AGENT_ASSIGNMENTS. No verified implementation commit yet. Next integrate event storage, controlled modes and SDK views, verify TASKS, then release rehearsal. Docker initially offline. See baseline and DECISIONS.

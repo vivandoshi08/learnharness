@@ -1,0 +1,1 @@
+[Approved plan](../../plans/LearnHarness-Implementation-Plan.md) governs alongside the commissioning instructions. Goal is independent delayed performance, transfer and research judgment. Preserve native workflows. AGPL-3.0-only. No release publication.

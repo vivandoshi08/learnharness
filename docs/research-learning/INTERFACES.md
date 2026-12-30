@@ -1,0 +1,1 @@
+[Contracts](../../plugins/research-learning/src/contracts.ts) are frozen for v1. Server-only curricula export units, integrative, tracks and matches. Evidence exports project(events, nowISO, zone, offsets), effective and analytics. Runner provides run(unitId, source, signal), briefs, setup and recover. Task IDs are stable across these modules.

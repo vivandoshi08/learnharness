@@ -1,0 +1,1 @@
+Synthetic deterministic software verification. No inference of learning effect. Evaluate delayed transfer independently. [Distributed practice review](https://pubmed.ncbi.nlm.nih.gov/16719566/) motivates spacing, not a universal schedule.
