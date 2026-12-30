@@ -170,8 +170,64 @@ async function click(label) {
   await button.asElement().focus();
   await page.keyboard.press("Space");
 }
+async function openDetails(label) {
+  const summary = await page.waitForFunction(
+    (label) => [...document.querySelectorAll(".rl summary")].find((el) => el.innerText.startsWith(label)),
+    {},
+    label,
+  );
+  if (!(await summary.evaluate((el) => el.parentElement.open))) {
+    await summary.asElement().focus();
+    await page.keyboard.press("Space");
+  }
+}
+async function action(label, op) {
+  const response = page.waitForResponse(
+    (r) => r.url().endsWith("/" + id + "/call") && JSON.parse(r.request().postData() ?? "{}").input?.op === op,
+  );
+  await click(label);
+  const result = await response;
+  assert.ok(result.ok(), label + " refused: " + (result.ok() ? "" : await result.text()));
+  await paint();
+}
+async function checkPreference(name) {
+  const checkbox = await page.waitForFunction(
+    (name) =>
+      [...document.querySelectorAll(".rl label")]
+        .find((el) => el.innerText.includes(name))
+        ?.querySelector("input[type=checkbox]"),
+    {},
+    name,
+  );
+  await checkbox.asElement().focus();
+  await page.keyboard.press("Space");
+}
+async function checkLab() {
+  await page.waitForFunction(() => document.querySelectorAll(".rl svg polyline").length === 3);
+  const text = await page.$eval(".rl", (el) => el.innerText);
+  assert.match(text, /Scale ×1 · step 0.1 · converging/);
+  assert.match(text, /Scale ×10 · step 0.1 · diverging/);
+  assert.match(text, /Scale ×10 · step 0.001 · converging/);
+  assert.match(text, /curvature 500 · optimum 0.2/);
+  const curves = await page.$$eval(".rl svg polyline", (els) =>
+    els.map((el) => Array.from(el.points, (p) => p.y)),
+  );
+  assert.ok(curves.every((points) => points.length === 13));
+  // SVG coordinates increase downwards. On a log scale the stable curves agree.
+  assert.deepEqual(
+    curves.map((points) => Math.sign(points.at(-1) - points[0])),
+    [1, -1, 1],
+  );
+  assert.ok(curves[0].every((v, i) => Math.abs(v - curves[2][i]) < 0.001));
+}
+async function paint() {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
 async function screenshot(name) {
-  await page.evaluate(() => document.fonts.ready);
+  await paint();
   await page.screenshot({ path: path.join(snapshots, "lh-" + name + ".png") });
 }
 const sessions = new Map();
@@ -242,6 +298,7 @@ try {
   }
   await start();
   browser = await puppeteer.launch({
+    downloadBehavior: { policy: "allow", downloadPath: home },
     executablePath: chrome,
     headless: true,
     userDataDir: path.join(home, "browser"),
@@ -294,6 +351,23 @@ try {
   await delay(500);
   if (await page.$('[aria-label="Close sidebar"]')) await page.click('[aria-label="Close sidebar"]');
   await page.waitForFunction(() => document.querySelector(".rl")?.clientWidth > 350);
+  await page.focus(".rl nav button");
+  const move = async (key, expected) => {
+    await page.keyboard.down("Alt");
+    try {
+      await page.keyboard.press(key);
+    } finally {
+      await page.keyboard.up("Alt");
+    }
+    assert.equal(await page.evaluate(() => document.activeElement.innerText), expected);
+  };
+  await move("ArrowDown", "Build");
+  await move("ArrowUp", "Today");
+  await move("ArrowDown", "Build");
+  await page.keyboard.press("Space");
+  await page.waitForSelector('.rl textarea[name="plan"]', { visible: true });
+  await click("Today");
+  await page.waitForSelector('.rl [name="goal"]');
   await screenshot("narrow");
   assert.ok(await page.$eval(".rl", (el) => el.scrollWidth <= el.clientWidth + 2), "narrow view overflows");
   await page.setViewport({ width: 1280, height: 850 });
@@ -425,6 +499,12 @@ try {
   await click("Freeze prediction");
   await page.waitForSelector(".rl [name=outcome]");
   assert.ok(!(await page.content()).includes(units[0].reference));
+  await openDetails("Controlled test");
+  await action("Run fixed experiment", "scale");
+  await checkLab();
+  await page.$eval('.rl [name="steps"]', (el) => el.closest("details").scrollIntoView({ block: "start" }));
+  await screenshot("scaling");
+  assert.ok(!(await page.content()).includes(units[0].reference));
   await fill({
     outcome: "Negative",
     results: "Loss increased at the larger rate",
@@ -435,12 +515,95 @@ try {
   await click("Record results");
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Compare mechanisms"));
   await screenshot("journal");
+  await openDetails("Evaluate the investigation");
+  const reason = "The smaller step converged under the same targets and input scale.";
+  await page.type('.rl [name="reason"]', reason);
+  await action("Save evaluation", "reflect");
+  await openDetails("Evaluate the investigation");
+  await page.$eval('.rl [name="reason"]', (el) => el.closest("details").scrollIntoView({ block: "start" }));
+  await screenshot("reflection");
   await page.reload({ waitUntil: "domcontentloaded" });
   await click("Journal");
   await page.waitForFunction(() =>
     document.querySelector(".rl")?.innerText.includes("The larger step diverges"),
   );
   console.log("Projects · committed source, frozen prediction, result-dependent comparison, journal recovery");
+  await checkLab();
+  await click("Settings");
+  await checkPreference("Allow local session and graph linking");
+  await action("Save preferences", "settings");
+  await click("Progress");
+  await openDetails("Link saved work");
+  const selectSession = '.rl select:has(option[value="chat_rl_teach"])';
+  await page.select(selectSession, "chat_rl_teach");
+  await action("Link source", "link");
+  await openDetails("Link saved work");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".rl button")].some((el) => el.innerText.includes("Synthetic teach")),
+  );
+  await page.select(selectSession, "chat_rl_teach");
+  await action("Exclude session", "exclude");
+  await page.waitForSelector(selectSession, { hidden: true });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await click("Progress");
+  await openDetails("Link saved work");
+  assert.equal(await page.$(selectSession), null);
+  assert.ok(await page.$('.rl option[value="chat_rl_practice"]'));
+  await click("Settings");
+  await screenshot("settings");
+  await click("Export checkpoint");
+  const filename = path.join(home, "research-learning.json");
+  for (let i = 0; !fs.existsSync(filename) && i < 100; i++) await delay(100);
+  assert.ok(fs.existsSync(filename), "No downloaded checkpoint");
+  const exported = JSON.parse(fs.readFileSync(filename, "utf8"));
+  assert.equal(exported.version, 1);
+  assert.ok(exported.excluded.includes("chat_rl_teach"));
+  assert.equal(exported.links.length, 0);
+  assert.ok(exported.evidence.length >= 2);
+  assert.equal(exported.projects[0].history[0].code.trim(), solutions.loss.trim());
+  assert.equal(exported.lab[0].steps, 12);
+  assert.equal(exported.feedbackReviews[0].reason, reason);
+  assert.equal(exported.experiments[0].proposal.prediction, "The larger step diverges");
+  assert.equal(exported.experiments[0].results[0].reflection, "Scale matters");
+  assert.ok(!("task" in exported || "saved" in exported));
+  await openDetails("Erase plugin data");
+  await page.type('.rl [name="confirm"]', "ERASE");
+  await action("Erase local profile", "purge");
+  await page.waitForFunction(() => document.querySelector(".rl [aria-current]")?.innerText === "Today");
+  const journal = path.join(installed, "data", "journal.jsonl");
+  assert.ok(!fs.readFileSync(journal, "utf8").includes("The larger step diverges"));
+  await click("Journal");
+  assert.match(await page.$eval(".rl", (el) => el.innerText), /Choose a unit/);
+  await click("Settings");
+  const preview = once(page, "dialog");
+  const file = await page.waitForSelector('.rl [name="backup"]');
+  await file.uploadFile(filename);
+  const [dialog] = await Promise.race([
+    preview,
+    delay(10000, null, { ref: false }).then(() => {
+      throw Error("Missing import preview");
+    }),
+  ]);
+  assert.match(dialog.message(), /provisional records/);
+  await dialog.accept();
+  await page.waitForFunction(() =>
+    document.querySelector(".rl")?.innerText.includes("Imported as provisional"),
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await click("Journal");
+  await page.waitForFunction(() =>
+    document.querySelector(".rl")?.innerText.includes("The larger step diverges"),
+  );
+  assert.match(await page.$eval(".rl", (el) => el.innerText), /Scale matters/);
+  await checkLab();
+  await openDetails("Evaluate the investigation");
+  assert.ok(await page.$eval(".rl", (el, reason) => el.innerText.includes(reason), reason));
+  await click("Build");
+  assert.equal((await page.$eval('.rl [name="code"]', (el) => el.value)).trim(), solutions.loss.trim());
+  assert.doesNotMatch(await page.$eval(".rl", (el) => el.innerText), /Run committed code/);
+  console.log(
+    "Privacy · linked and excluded a native session, exported, erased and restored provisional work, runner remains disabled",
+  );
   await api("/" + id, "PUT", { enabled: false });
   await expectStatus("disabled");
   await native("Disabled after use");
