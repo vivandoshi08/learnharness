@@ -69,6 +69,8 @@ async function desktop(route) {
             if(Date.now()>until)throw Error("Today did not mount in Electron");
             await new Promise(resolve=>setTimeout(resolve,150));
           }
+          await win.webContents.executeJavaScript("document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))");
+          await new Promise(resolve=>setTimeout(resolve,600));
           const image=await win.webContents.capturePage();
           require("node:fs").writeFileSync(${JSON.stringify(path.resolve(snapshots, "lh-desktop.png"))},image.toPNG());
           console.log("MOUNTED_TODAY");
