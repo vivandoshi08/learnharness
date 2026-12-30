@@ -10,6 +10,7 @@ import { experiment } from "./lab.ts";
 import { reviews } from "./review.ts";
 import { restore } from "./portable.ts";
 import { teach, type Teach } from "./teach.ts";
+import { dialogue, type Turn } from "./dialogue.ts";
 import { advancedBriefs, briefs, setup } from "../../../tools/research-runner/index.ts";
 export const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const uid = () => randomUUID() as string;
@@ -65,6 +66,7 @@ type Experiment = {
   hash: string;
 };
 export type State = {
+  dialogue?: Turn[];
   purgeEpoch?: number;
   goals?: {
     id: string;
@@ -648,6 +650,11 @@ export function act(s: State, c: Input, now: string) {
   const u = unit(s.focus);
   s.feedback = "";
   switch (op) {
+    case "ask":
+    case "reply":
+    case "assist":
+    case "close-question":
+      return dialogue(s, c, now);
     case "focus":
       focus(s, id);
       return;
@@ -827,7 +834,11 @@ export function act(s: State, c: Input, now: string) {
       if (op === "commit") {
         const digest = hash(p.code);
         const priorHelp = s.disclosures
-          ?.filter((x) => x.skill === p.id && ["comparison", "critique", "imported code"].includes(x.kind))
+          ?.filter(
+            (x) =>
+              x.skill === p.id &&
+              ["comparison", "critique", "imported code", "dialogue help"].includes(x.kind),
+          )
           .at(-1);
         const assisted = !!priorHelp && Date.parse(now) - Date.parse(priorHelp.at) < 86400000;
         p.help = assisted || p.history.some((r) => r.hash === digest && r.help);
@@ -975,6 +986,7 @@ export function act(s: State, c: Input, now: string) {
       s.feedbackReviews = s.feedbackReviews?.filter((x) => !journals.has(x.id)) ?? [];
       s.saved = s.saved.filter((x) => !x.skills.includes(id));
       s.teach = s.teach?.filter((x) => x.skill !== id) ?? [];
+      if (s.dialogue) s.dialogue = s.dialogue.filter((x) => x.skill !== id);
       s.goals = s.goals?.filter((g) => g.id !== id) ?? [];
       s.interests = s.interests?.filter((x) => x !== id) ?? [];
       s.comparisons = s.comparisons.filter(
@@ -1019,6 +1031,7 @@ export function act(s: State, c: Input, now: string) {
       delete s.recovery;
       delete s.purgeEpoch;
       delete s.teach;
+      delete s.dialogue;
       delete s.disclosures;
       delete s.lab;
       delete s.feedbackReviews;

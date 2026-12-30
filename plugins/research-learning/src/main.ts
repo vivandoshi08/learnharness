@@ -54,6 +54,7 @@ function mount(
   );
   let page = start,
     data: Snapshot,
+    replyDraft: { id: string; answer: string; confidence: string } | undefined,
     chain = Promise.resolve(),
     timer: ReturnType<typeof setTimeout> | undefined;
   function el<K extends keyof HTMLElementTagNameMap>(
@@ -296,6 +297,10 @@ function mount(
     if (!v) return;
     const focus = v.map.find((x) => x.id === v.focus)!;
     const options = v.map.map((m) => [m.id, m.title]);
+    const discussion = v.dialogue ?? [];
+    const latest = discussion.at(-1);
+    const pending = latest?.answer === undefined ? latest : undefined;
+    if (replyDraft?.id !== pending?.id) replyDraft = undefined;
     if (!side) {
       const nav = el("nav", "", body);
       for (const p of pages) {
@@ -310,8 +315,55 @@ function mount(
       f.onchange = () => send("focus", { id: f.value });
     };
     if (page === "Today") {
+      if (pending) {
+        small(
+          "T3 DISCUSSION   /   UNGRADED" +
+            (pending.assisted ? "   /   WITH HELP" : "") +
+            (pending.imported ? "   /   IMPORTED" : ""),
+        );
+        el("h1", pending.topic, body);
+        text(pending.question);
+        if (pending.assisted && pending.note) text(pending.note);
+        const answer = input(body, "reply", "Your reasoning", replyDraft?.answer, "area");
+        answer.maxLength = 12000;
+        const confidence = input(
+          body,
+          "confidence",
+          "Confidence · 0–100% (optional)",
+          replyDraft?.confidence,
+          "number",
+        ) as HTMLInputElement;
+        confidence.min = "0";
+        confidence.max = "100";
+        confidence.step = "any";
+        const actions = row();
+        const save = button(
+          actions,
+          "Save response",
+          () => {
+            if (!confidence.reportValidity()) return;
+            return send("reply", { id: pending.id, answer: answer.value, confidence: confidence.value });
+          },
+          true,
+        );
+        save.disabled = !answer.value.trim();
+        answer.oninput = confidence.oninput = () => {
+          replyDraft = { id: pending.id, answer: answer.value, confidence: confidence.value };
+          save.disabled = !answer.value.trim();
+        };
+        button(actions, "Refresh from T3", () => send("read"));
+        button(actions, "Skip question", () => {
+          if (confirm("Close this question and discard any unsaved response?"))
+            return send("close-question", { id: pending.id });
+        });
+        small("Save here or answer in T3. Return to T3 for the next question.");
+      } else if (latest) {
+        const actions = row();
+        small("Continue the discussion in T3.", actions);
+        button(actions, "Refresh from T3", () => send("read"));
+      }
       small(v.focus === "probability" ? "PROBABILITY" : "FROM GRADIENTS TO TRANSFORMER RESEARCH");
-      el("h1", focus.title, body);
+      el(pending ? "h2" : "h1", focus.title, body);
       text(v.goal || focus.objective);
       const edit = details(v.minutes + " minutes today · " + (v.milestone || "Set a weekly milestone"));
       const goal = input(edit, "goal", "Long-term capability", v.goal),
@@ -344,10 +396,10 @@ function mount(
         );
       v.activities.forEach((a, i) => {
         const box =
-          i === 0
+          i === 0 && !pending
             ? el("section", "", body)
             : details(names(a.op) + " · " + a.id + " · " + a.minutes + " min");
-        if (!i) {
+        if (!i && !pending) {
           small("UP NEXT   /   " + a.minutes + " MIN", box);
           heading(v.map.find((x) => x.id === a.id)!.title, box);
         }
@@ -579,6 +631,28 @@ function mount(
       button(body, "Freeze prediction", () => send("propose", values(), "Journal"), true);
     }
     if (page === "Journal") {
+      if (discussion.length) {
+        const history = details("T3 discussion · " + discussion.length);
+        small("Ungraded questions and responses, newest first.", history);
+        // Keep personal notes out of the rendered page until requested.
+        history.ontoggle = () => {
+          if (!history.open || history.querySelector("details")) return;
+          for (const turn of [...discussion].reverse().sort((a, b) => b.at.localeCompare(a.at))) {
+            const entry = details(new Date(turn.at).toLocaleString() + " · " + turn.topic, history);
+            if (turn.imported) small("Imported from a checkpoint", entry);
+            text(turn.question, entry);
+            if (turn === pending) button(entry, "Answer on Today", () => go("Today"));
+            else if (turn.answer) {
+              small("Your response", entry);
+              text(turn.answer, entry);
+            } else small("Skipped", entry);
+            if (turn.confidence !== undefined) small("Confidence · " + turn.confidence + "%", entry);
+            if (turn.assisted) small("Received help", entry);
+            if (turn.feedbackAt) small("Feedback after response", entry);
+            if (turn.note) text(turn.note, entry);
+          }
+        };
+      }
       heading("Experiment journal");
       button(body, "New investigation", () => go("Discover"));
       if (!v.experiments.length)
@@ -990,7 +1064,7 @@ function mount(
       );
       heading("Local records");
       text(
-        "Checkpoints include private notes and code. Store them securely. Erasing this profile does not delete exported files or native sessions.",
+        "Checkpoints include private notes, discussions and code. Store them securely. Erasing this profile does not delete exported files or native sessions.",
       );
       button(body, "Export checkpoint", async () =>
         download("research-learning.json", JSON.stringify(await call("export"))),
@@ -1001,15 +1075,19 @@ function mount(
           const f = file.files?.[0];
           if (!f || f.size > 18_000_000) throw Error("Choose a checkpoint under 18 MB.");
           const data = await f.text(),
-            info = await call<{ count: number; conflicts: number; projects: number; experiments: number }>(
-              "preview",
-              { data },
-            );
+            info = await call<{
+              count: number;
+              conflicts: number;
+              projects: number;
+              experiments: number;
+              dialogue?: number;
+            }>("preview", { data });
           if (
             confirm(
               "Import " +
                 info.count +
                 " provisional records, " +
+                (info.dialogue ? info.dialogue + " discussion entries, " : "") +
                 info.projects +
                 " projects and " +
                 info.experiments +

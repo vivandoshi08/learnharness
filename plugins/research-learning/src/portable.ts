@@ -3,6 +3,7 @@ import { fresh, hash, proposalFields, resultFields, type State } from "./engine.
 import { isEvidence } from "./evidence.ts";
 import { reviews } from "./review.ts";
 import { contradiction } from "./policy.ts";
+import { validDialogue } from "./dialogue.ts";
 
 const fail = (): never => {
   throw Error("Invalid checkpoint. Check its version, fields and artifact digests.");
@@ -86,6 +87,7 @@ const kinds = new Set([
   "guided hint",
   "worked explanation",
   "coaching question",
+  "dialogue help",
   "lesson",
   "graded reference",
   "controlled experiment",
@@ -179,7 +181,7 @@ export function restore(
   raw: string,
   apply: boolean,
   now = new Date().toISOString(),
-): { projects: number; experiments: number; conflicts: number } {
+): { projects: number; experiments: number; conflicts: number; dialogue?: number } {
   requireField(!s.task && typeof raw === "string" && raw.length <= 18_000_000);
   const data = record(JSON.parse(raw));
   requireField(data.version === 1 && !("task" in data) && !("saved" in data));
@@ -196,6 +198,25 @@ export function restore(
   const defaults = fresh();
   const patch: Partial<State> = {};
   let conflicts = 0;
+  const incoming = data.dialogue === undefined ? [] : data.dialogue;
+  requireField(
+    validDialogue(incoming) && incoming.every((t) => (t.feedbackAt ?? t.answeredAt ?? t.at) <= now),
+  );
+  const local = s.dialogue ?? [];
+  const pending = local.length > 0 && local.at(-1)?.answer === undefined;
+  const prior = new Set(local.map((t) => t.id));
+  const turns = incoming
+    .filter((t) => {
+      if (prior.has(t.id) || (pending && t.answer === undefined)) {
+        conflicts++;
+        return false;
+      }
+      return true;
+    })
+    .map((t) => ({ ...t, imported: true as const }));
+  // Keep any local question last and open. Restored prose stays ungraded.
+  if (turns.length)
+    patch.dialogue = pending ? [...local.slice(0, -1), ...turns, local.at(-1)!] : [...local, ...turns];
   const families = new Set(
     [...units.flatMap((u) => [...u.exam, ...(u.final ?? [])]), ...integrative].map((i) => i.family),
   );
@@ -330,5 +351,10 @@ export function restore(
       experiments: s.experiments.concat(experiments),
     });
   }
-  return { projects: projects.length, experiments: experiments.length, conflicts };
+  return {
+    projects: projects.length,
+    experiments: experiments.length,
+    conflicts,
+    ...(turns.length ? { dialogue: turns.length } : {}),
+  };
 }

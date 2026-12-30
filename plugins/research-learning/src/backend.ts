@@ -72,6 +72,8 @@ export function activate(ctx: PluginBackendContext) {
     const c = input as Input,
       op = field(c, "op", 40, true),
       now = new Date().toISOString();
+    // Verify the dedicated launcher before sending any learner text over loopback.
+    if (op === "instance") return process.env.LH_STUDY_INSTANCE ?? "";
     if (op === "native-plan")
       return transact(
         ctx.storage,

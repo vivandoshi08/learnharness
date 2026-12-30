@@ -47,3 +47,11 @@ Use Alt/Option with the up and down arrows to move focus inside a study view. Sp
 A requested coaching prompt in a guided task can stay local or use the configured Cheap model. Review the preview first. The selector sees an authored problem and a menu of questions. Its output can only select from that menu. You control a maximum of two requests per item. The allowance counts calls, not money. This cap does not control native chat.
 
 Record self-evaluations separately from human rubric reviews. Reviewers enter their name and justification. This is an honor system. If you disagree with a verified result, record the objection and take a fresh independent check. A self-grade cannot erase a verified failure. After a critique, wait at least a day and submit a fresh revision to earn independent implementation credit.
+
+## Study directly in T3
+
+In this checkout, say **“Continue my math-to-transformers lesson”**. Read the [learning plan](../../plans/Math-to-Transformers.md) if you want the full path. Reply in plain language, dictate your reasoning or paste your own code. Say **“show progress”**, **“quiz me”**, **“give me a smaller case”** or **“save state”** when useful. The project instructions route study requests through [the local client](../../docs/research-learning/T3.md). No extra API key or running browser is required.
+
+Today shows a pending T3 question. Save your answer there or in T3. Return to T3 for your next question. Refresh an open page after switching. Journal keeps the discussion and separates hints from later feedback. These notes can guide teaching but grant no automatic grades. T3 receives the turns and study data it reads, subject to your chosen provider. Erasing the plugin profile leaves T3 transcripts, exports and backups alone.
+
+Stop older launchers before upgrading from 0.1.0. Build the plugin and run `npm --prefix plugins/research-learning run -s study -- --upgrade </dev/null` from the repository root. This backs up a changed installation before upgrading. Use only the dedicated launcher to open its profile.

@@ -2,6 +2,7 @@ import type { PluginStorage, PluginWriteScope } from "learnharness-plugin-api";
 import { fresh, hash, type State } from "./engine.ts";
 import { isEvidence } from "./evidence.ts";
 import { validateTeach } from "./teach.ts";
+import { validDialogue } from "./dialogue.ts";
 import { units } from "./curricula.ts";
 
 const JOURNAL = "journal.jsonl";
@@ -104,6 +105,7 @@ function valid(value: unknown): value is State {
         (Array.isArray(s.feedbackReviews) &&
           s.feedbackReviews.every((r) => text(r.id) && text(r.at) && text(r.reason) && notes(r.ratings)))) &&
       (!s.teach || (Array.isArray(s.teach) && s.teach.every(validateTeach))) &&
+      (s.dialogue === undefined || validDialogue(s.dialogue)) &&
       (!s.disclosures ||
         (Array.isArray(s.disclosures) &&
           s.disclosures.every((d) => [d.skill, d.family, d.at, d.kind].every(text)))) &&

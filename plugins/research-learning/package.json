@@ -1,6 +1,6 @@
 {
   "name": "learnharness-research-learning",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -15,7 +15,9 @@
     "test:runner": "node --test ../../tools/research-runner/*.test.ts",
     "package": "npm run build && node scripts/package.mjs",
     "start": "node scripts/start.mjs",
-    "test:live": "node tests/live.mjs"
+    "test:live": "node tests/live.mjs",
+    "study": "node --import tsx scripts/study.mjs",
+    "test:study": "node tests/study.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
