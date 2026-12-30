@@ -8,3 +8,7 @@
 - Tested locally on this Apple Silicon Mac with Chrome and the Electron development shell. Windows-only tests were skipped, other platforms and signed installer builds were not verified. The host reserves Tab. Use Option/Alt with up/down and Space. No full screen-reader or WCAG conformance claim.
 - The pinned host uses Next standalone output and its documented next start entry emits a configuration warning. The launcher and real study endpoints worked. The plugin-only ESLint command also emits a pages directory diagnostic and exits successfully.
 - The original walkthrough page exposed no transcript in this environment. Implementation checks used the actual host and the original Socratic Tutor text at its recorded revision.
+
+## T3 study
+
+The project instructions and study command apply to this checkout. No synchronization with unrelated ChatGPT or T3 histories occurs. The app and T3 require a refresh to see external changes. An unsaved app discussion draft lasts only while the view stays mounted. The client trusts a learner-work attestation for submissions. Human reviewer actions require the app. A local operator can bypass such conventions. Exact copied practice questions are tracked on disclosure, but arbitrary paraphrases are not automatically recognized. Stop any 0.1.0 launcher before upgrading. The implementation covers standard-library Python Build checks. NumPy portfolio work requires a separate isolated environment.

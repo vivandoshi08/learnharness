@@ -1,1 +1,5 @@
 Shared integration branch with disjoint file ownership and path-specific commits to avoid replicating a large installed checkout on 16GB. Lead owns integration, UX, persistence, policy, assessment, planning, journals, QA and packaging. Course owns curricula.ts and course tests. Evidence owns evidence.ts and evidence tests. Runner owns tools/research-runner. Cross-provider review follows integration.
+
+## T3 handoff
+
+The curriculum agent wrote the 22-topic plan, the dialogue agent owned state, restore and engine fixtures, and the notebook agent implemented Today and Journal. The lead implemented client, launcher, handoff tests and integration. An independent cross-provider review checked both host paths on a synthetic profile and identified the post-answer feedback gap. See [verification](TEST_MATRIX.md).

@@ -34,3 +34,6 @@ Branch `research-learning/integration`. Code freeze `49273e0c`. See [verificatio
 |Q3 §9–10|Evidence|R10|VERIFIED|Bounded local/fake provider selection, cancellation, malformed response, no tool authority|src/coach.ts, tests/coach.test.ts|
 |Q4 §10|Lead|Q3|BLOCKED|Live provider call with approved model and budget|tests/live.mjs dry run only. No configured funded slot in the isolated profile|
 |Q5 §11|Lead|R01–24|VERIFIED|Clean package, test install, checksums, source and rollback evidence|release.json, TEST_MATRIX.md and browser.mjs|
+|T1|Curriculum|R01|VERIFIED|Four phases, 22 topics, one question at a time, eight app checkpoints|plans/Math-to-Transformers.md, T3.md|
+|T2|Engine, UI|R01–24|VERIFIED|Persistent discussion, no automatic credit, portable, absent during exams|tests/dialogue.test.ts, screenshots/lh-t3.png|
+|T3|Lead|T1–2|VERIFIED|Use the same engine with or without a running browser, reject stale writes, support five modes|tests/study.mjs and packaged tests/browser.mjs|

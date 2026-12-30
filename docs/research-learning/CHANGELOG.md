@@ -1,3 +1,7 @@
+# 0.2.0 · T3 study
+
+[8ba27372](https://github.com/vivandoshi08/learnharness/commit/8ba27372a7363ed704a3f3f5b976c6b049346539) adds the [foundations path](../../plans/Math-to-Transformers.md), shared discussion, in-process client, live app handoff and [project instructions](T3.md). Stop older launchers before upgrading. A new launcher holds a process lock. Profiles retain their journal format with optional discussion records.
+
 # 0.1.0 · Research Learning
 
 |Commit|Change|

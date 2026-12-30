@@ -1,3 +1,11 @@
+# Release evidence · 0.2.0
+
+[Source and archive hash](release.json) · [Chrome capture](screenshots/lh-t3.png) · [Tutor protocol](T3.md)
+
+* Plugin typecheck, lint, build and packaging passed. The plugin suite passed 101 of 102 checks. One live Docker journey skipped. Seven discussion tests cover stale replies, assessment isolation, before and after feedback, disclosure, erasure and portable restore.
+* The study test used a fresh private profile. Node processes reopened the same turn across exit and upgrade. Chrome submitted a response at 0% confidence, stale edits failed, and T3 sent the next question. The test exercised placement, practice, artifact save, a frozen experiment, exam sealing and grading, and a second exam resumed after shutdown.
+* The packaged browser suite passed on 0.2.0 including native parity, draft recovery, a synthetic 0.2.1 upgrade and rollback, export, erase, restore and removal. Host, Electron and live Docker baseline results below are from the previous release. No live provider inference was requested.
+
 # Release evidence · 0.1.0
 
 Source [49273e0c](https://github.com/vivandoshi08/learnharness/tree/49273e0ca9a9dc876608c3db117c5a78b2980016) on macOS 15.7.3 arm64, Node 26.9.0, npm 11.19.1. [Requirement register](TASKS.md) links the 24 user requirements and supporting gates to implementation and tests. [Baseline](baseline.md) records the original dependency lock and resource-sensitive failures.
