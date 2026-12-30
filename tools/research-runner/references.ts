@@ -100,3 +100,65 @@ def solve(case):
     return [len(rows),a,b,b-a]
 `,
 };
+export const advancedSolutions: Record<string, string> = {
+  loss: `
+def solve(c):
+    w=b=0
+    for x,y in c["rows"]:
+        delta=c['eta']*(y-w*x-b)
+        w+=x*delta
+        b+=delta
+    return [w,b]
+`,
+  autodiff: `
+def solve(c):
+    x,v=c['x'],c['v']
+    f=d=0
+    for k,i,j in c['terms']:
+        f+=k*x[i]*x[j]
+        d+=k*(x[i]*v[j]+v[i]*x[j])
+    return [f,d]
+`,
+  mlp: `
+import math
+def solve(c):
+    x,y=c['x']
+    dx=dy=0
+    for a,b,h,w in c['units']:
+        d=w*(1-math.tanh(x*a+y*b+h)**2)
+        dx+=a*d
+        dy+=b*d
+    return [dx,dy]
+`,
+  bigram: `
+def solve(c):
+    train=c['train'].split()
+    after=[y for x,y in zip(train,train[1:]) if x==c['context']]
+    a=c['alpha'] if after else 0
+    return [(1-a)*train.count(w)/len(train)+a*after.count(w)/max(1,len(after)) for w in c['vocab']]
+`,
+  attention: `
+import math
+def solve(c):
+    pairs=list(zip(c['logits'],c['allowed']))
+    m=max((x for x,a in pairs if a),default=0)
+    vals=[math.exp(x-m) if a else 0 for x,a in pairs]
+    return [x/(sum(vals) or 1) for x in vals]
+`,
+  decoder: `
+import cmath
+def solve(c):
+    rows=[]
+    for i,(x,y) in enumerate(c['keys']):
+        z=complex(x,y)*cmath.exp(1j*(i+c['offset']))
+        rows.append([z.real,z.imag])
+    return rows
+`,
+  research: `
+import itertools
+def solve(c):
+    d=[y-x for x,y in zip(c['baseline'],c['trial'])]
+    count=sum(abs(sum(a*b for a,b in zip(d,signs)))>=abs(sum(d)) for signs in itertools.product([-1,1],repeat=len(d)))
+    return [sum(d)/len(d),count/2**len(d)]
+`,
+};

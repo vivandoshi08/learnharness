@@ -25,12 +25,13 @@ function attend({ q, k, v }: { q: number[][]; k: number[][]; v: number[][] }) {
 export const exercises: Record<string, Exercise> = {
   loss: {
     brief:
-      "Given x, y, w, rate and steps, return [initial MSE, initial analytic gradient, central-difference gradient (h=1e-5), final w, final MSE]. Use no intercept and update w on the full batch each step. Example x=[1,2], y=[2,4], w=0, rate=0.1, steps=1 yields [10,-10,-10,1,2.5].",
+      "Given x, y, w, rate and steps, return [initial MSE, initial analytic gradient, central-difference gradient (h=1e-5), final w, final MSE]. Use no intercept and update w on the full batch each step. Example x=[1,3], y=[1,3], w=0.5, rate=0.05, steps=1 yields [1.25,-5,-5,0.75,0.3125].",
     cases: [
       { x: [1, 2], y: [2, 4], w: 0, rate: 0.1, steps: 1 },
       { x: [-2, 0, 3], y: [1, 1, 4], w: 0.7, rate: 0.05, steps: 8 },
       { x: [10, 20], y: [2, 4], w: 0, rate: 0.001, steps: 6 },
       { x: [10, 20], y: [2, 4], w: 0, rate: 0.005, steps: 6 },
+      { x: [1, 3], y: [1, 3], w: 0.5, rate: 0.05, steps: 1 },
     ],
     check({ x, y, w, rate, steps }: { x: number[]; y: number[]; w: number; rate: number; steps: number }, out) {
       const mse = (a: number) => x.reduce((s, t, i) => s + (a * t - y[i]!) ** 2, 0) / x.length;
@@ -262,11 +263,197 @@ export const briefs: Record<string, string> = Object.fromEntries(
       e.brief,
   ]),
 );
-export function verify(id: string, output: unknown): boolean {
-  const exercise = exercises[id]!;
+export function verify(id: string, output: unknown, transfer = false): boolean {
+  const exercise = (transfer ? advanced : exercises)[id]!;
   return (
     Array.isArray(output) &&
     exercise.cases.length === output.length &&
     exercise.cases.every((input, i) => exercise.check(input as never, output[i]))
   );
 }
+
+// A second submission implements a different algorithm or tests a different claim.
+export const advanced: Record<string, Exercise> = {
+  loss: {
+    brief:
+      "Run online SGD on a line wx+b. Each rows entry [x,y] makes one step on half squared error, updating both parameters simultaneously at rate eta. Start at w=b=0. Return [w,b] after one epoch. E.g. rows=[[2,1]], eta=0.1 gives [0.2,0.1].",
+    cases: [
+      {
+        rows: [
+          [1, 2],
+          [2, 4],
+          [0, 1],
+        ],
+        eta: 0.1,
+      },
+      {
+        rows: [
+          [-1, 4],
+          [1, 0],
+          [3, -2],
+          [1, 1],
+        ],
+        eta: 0.25,
+      },
+    ],
+    check({ rows, eta }: { rows: [number, number][]; eta: number }, out) {
+      let w = 0,
+        b = 0;
+      for (const [x, y] of rows) {
+        const d = eta * (w * x + b - y);
+        w -= x * d;
+        b -= d;
+      }
+      return matches(out, [w, b]);
+    },
+  },
+  autodiff: {
+    brief:
+      "Implement a forward-mode directional derivative for a polynomial. Every terms entry [c,i,j] contributes c*x[i]*x[j]. Return [value, derivative along v]. Example x=[2], v=[3], terms=[[1,0,0]] gives [4,12].",
+    cases: [
+      {
+        x: [2, 1],
+        v: [1, -2],
+        terms: [
+          [2, 0, 0],
+          [-1, 1, 0],
+        ],
+      },
+      {
+        x: [3, -1, 2],
+        v: [0, 1, 1],
+        terms: [
+          [-2, 0, 1],
+          [0.5, 1, 2],
+          [3, 2, 2],
+        ],
+      },
+    ],
+    check({ x, v, terms }: { x: number[]; v: number[]; terms: [number, number, number][] }, out) {
+      const f = (h: number) =>
+        terms.reduce((a, [c, i, j]) => a + c * (x[i]! + h * v[i]!) * (x[j]! + h * v[j]!), 0);
+      return matches(out, [f(0), (f(1) - f(-1)) / 2]);
+    },
+  },
+  mlp: {
+    brief:
+      "Audit input sensitivity. For a scalar network with units [w1,w2,bias,outputWeight] and tanh activation, return [dy/dx1,dy/dx2] at x. Example units=[[2,3,0,1]], x=[0,0] gives [2,3].",
+    cases: [
+      {
+        x: [-1, 2],
+        units: [
+          [1, 1, 0, 3],
+          [2, 0, 1, -2],
+        ],
+      },
+      {
+        x: [0.1, 0.2],
+        units: [
+          [-2, 3, 0, 1],
+          [1, 1, -1, 0.5],
+        ],
+      },
+    ],
+    check({ x, units }: { x: [number, number]; units: [number, number, number, number][] }, out) {
+      const f = (a: number, b: number) =>
+        units.reduce((s, [w, u, c, v]) => s + v * Math.tanh(a * w + b * u + c), 0);
+      const [a, b] = x,
+        h = 1e-5;
+      return matches(out, [(f(a + h, b) - f(a - h, b)) / (2 * h), (f(a, b + h) - f(a, b - h)) / (2 * h)]);
+    },
+  },
+  bigram: {
+    brief:
+      'Build an interpolated next-token predictor. For each word in vocab order, mix the empirical frequency after context in train (weight alpha) and its unigram frequency (remaining weight). If context has no successor use only unigrams. Example vocab=["a","b"], train="a b", context="a", alpha=0.5 gives [0.25,0.75].',
+    cases: [
+      { vocab: ["u", "v", "w"], train: "u v u w v u v", context: "u", alpha: 0.7 },
+      { vocab: ["a", "b", "c"], train: "a a b c", context: "c", alpha: 0.9 },
+    ],
+    check(
+      { vocab, train, context, alpha }: { vocab: string[]; train: string; context: string; alpha: number },
+      out,
+    ) {
+      const words = train.split(" "),
+        next = words.slice(1).filter((_, i) => words[i] === context);
+      return matches(
+        out,
+        vocab.map((w) => {
+          const p = words.filter((t) => t === w).length / words.length;
+          return next.length ? p * (1 - alpha) + (alpha * next.filter((t) => t === w).length) / next.length : p;
+        }),
+      );
+    },
+  },
+  attention: {
+    brief:
+      "Implement masked softmax for a sparse attention row. Return probabilities for logits, forcing disallowed positions to zero. Fully masked rows return zeros. Example logits=[3,2], allowed=[false,true] gives [0,1]. Handle large magnitudes.",
+    cases: [
+      { logits: [1, 2], allowed: [false, false] },
+      { logits: [1200, 998, 999], allowed: [false, true, true] },
+      { logits: [-900, -899], allowed: [true, true] },
+    ],
+    check({ logits, allowed }: { logits: number[]; allowed: boolean[] }, out) {
+      const keep = logits.filter((_, i) => allowed[i]);
+      return matches(
+        out,
+        logits.map((v, i) => (allowed[i] ? 1 / keep.reduce((a, x) => a + Math.exp(x - v), 0) : 0)),
+      );
+    },
+  },
+  decoder: {
+    brief:
+      "Implement 2D rotary position encoding for cached decoding. Rotate each [u,v] in keys counterclockwise by (offset + row index) radians. Return rows in cache order. E.g. offset=0, keys=[[1,2]] gives [[1,2]].",
+    cases: [
+      {
+        offset: 0,
+        keys: [
+          [1, 0],
+          [0, 1],
+          [-1, -1],
+        ],
+      },
+      {
+        offset: 7,
+        keys: [
+          [0.1, 1],
+          [2, -3],
+        ],
+      },
+    ],
+    check({ keys, offset }: { keys: [number, number][]; offset: number }, out) {
+      return (
+        Array.isArray(out) &&
+        out.length === keys.length &&
+        keys.every(([x, y], i) => {
+          const c = Math.cos(offset + i),
+            s = Math.sin(offset + i);
+          return matches(out[i], [x * c - y * s, x * s + y * c]);
+        })
+      );
+    },
+  },
+  research: {
+    brief:
+      "Test a claimed improvement using an exact paired randomization test. For equal-length arrays baseline and trial of per-seed accuracies, return [mean trial minus baseline, two-sided p-value]. Enumerate all independent sign flips of paired differences and count absolute means at least as large as observed including ties. Example baseline=[0], trial=[1] gives [1,1].",
+    cases: [
+      { baseline: [0.5, 0.25, 0.25], trial: [0.75, 0.5, 0.5] },
+      { baseline: [0, 0.5, 0.75, 1], trial: [0.5, 0, 1, 1] },
+    ],
+    check({ baseline, trial }: { baseline: number[]; trial: number[] }, out) {
+      const diffs = trial.map((x, i) => x - baseline[i]!),
+        sum = diffs.reduce((a, b) => a + b, 0);
+      const values = diffs.reduce((xs, x) => xs.flatMap((v) => [v + x, v - x]), [0]);
+      return matches(out, [
+        sum / diffs.length,
+        values.filter((v) => Math.abs(v) >= Math.abs(sum)).length / values.length,
+      ]);
+    },
+  },
+};
+export const advancedBriefs: Record<string, string> = Object.fromEntries(
+  Object.entries(advanced).map(([id, e]) => [
+    id,
+    "Independent transfer · Python 3.13 standard library. Define solve(case), return JSON-compatible values without printing. " +
+      e.brief,
+  ]),
+);

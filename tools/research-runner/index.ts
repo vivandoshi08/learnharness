@@ -1,12 +1,12 @@
 // Only this module can construct a sandbox. Never interpret submitted text on the host.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { exercises, verify } from "./exercises.ts";
-export { briefs } from "./exercises.ts";
+import { exercises, verify, advanced } from "./exercises.ts";
+export { briefs, advancedBriefs } from "./exercises.ts";
 
 const image = "python@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7";
 export const setup = "docker pull " + image;
-export const revision = "python-cpu-v1.0.0";
+export const revision = "python-cpu-v1.1.0";
 const label = "org.learnharness.research-runner=v1";
 const deadline = 10_000;
 const outputLimit = 32768;
@@ -20,8 +20,7 @@ export type RunResult = {
 // This bootstrap contains no checker or answer data. Verify effective constraints before
 // reading the untrusted submission. An in-container deadline survives a host crash.
 const bootstrap = String.raw`
-import os, sys, json, signal, socket, resource
-signal.alarm(8)
+import os, sys, subprocess, socket, resource
 try:
     status = dict(line.split(":",1) for line in open("/proc/self/status"))
     assert not any(value and key.lower().endswith("_proxy") for key,value in os.environ.items())
@@ -38,6 +37,10 @@ try:
     resource.setrlimit(resource.RLIMIT_CPU,(4,4))
 except Exception:
     sys.exit(78)
+print("ready",file=sys.stderr,flush=True)
+# PID 1 remains a supervisor even if a student resets signals and forks.
+worker = r"""
+import json,sys
 request = json.load(sys.stdin)
 scope = {"__name__":"submission"}
 try:
@@ -45,6 +48,12 @@ try:
     print(json.dumps([scope["solve"](case) for case in request["cases"]],allow_nan=False))
 except Exception as error:
     print(type(error).__name__,file=sys.stderr)
+    sys.exit(1)
+"""
+try:
+    completed = subprocess.run([sys.executable,"-I","-B","-c",worker],timeout=8)
+    sys.exit(0 if completed.returncode==0 else 1)
+except subprocess.TimeoutExpired:
     sys.exit(1)
 `;
 
@@ -119,7 +128,12 @@ export async function recover(): Promise<void> {
 }
 
 let running = false;
-export async function run(unitId: string, source: string, signal?: AbortSignal): Promise<RunResult> {
+export async function run(
+  unitId: string,
+  source: string,
+  signal?: AbortSignal,
+  transfer = false,
+): Promise<RunResult> {
   const start = Date.now();
   const result = (status: RunResult["status"], output: string): RunResult => ({
     status,
@@ -128,6 +142,7 @@ export async function run(unitId: string, source: string, signal?: AbortSignal):
     durationMs: Date.now() - start,
   });
   if (
+    typeof transfer !== "boolean" ||
     typeof unitId !== "string" ||
     !Object.hasOwn(exercises, unitId) ||
     typeof source !== "string" ||
@@ -147,7 +162,7 @@ export async function run(unitId: string, source: string, signal?: AbortSignal):
     const endpoint = await localEngine();
     if (!endpoint) return unavailable();
     if (signal?.aborted) return result("error", "Cancelled");
-    const exercise = exercises[unitId]!;
+    const exercise = (transfer ? advanced : exercises)[unitId]!;
     const input = JSON.stringify({ source, cases: exercise.cases });
     const response = await docker(
       [
@@ -194,14 +209,27 @@ export async function run(unitId: string, source: string, signal?: AbortSignal):
       signal,
       deadline,
     );
-    if (response.reason || response.code !== 0) {
+    const ready = response.stderr.split("\n").includes("ready");
+    if (!ready || response.reason || response.code !== 0) {
       await docker(["--host", endpoint, "rm", "-f", name]);
       if (response.reason === "Cancelled") return result("error", "Cancelled");
-      if (response.reason === "Docker CLI unavailable" || [78, 125, 126, 127].includes(response.code ?? -1))
-        return unavailable();
+      if (!ready) return unavailable();
       if (response.reason) return result("fail", response.reason);
-      const exception = response.stderr.trim();
-      const detail = /^[A-Za-z]{1,64}Error$/.test(exception)
+      const exception = response.stderr.trim().split("\n").at(-1)!;
+      const detail = [
+        "SyntaxError",
+        "IndentationError",
+        "TypeError",
+        "ValueError",
+        "NameError",
+        "IndexError",
+        "KeyError",
+        "ZeroDivisionError",
+        "OverflowError",
+        "MemoryError",
+        "ImportError",
+        "ModuleNotFoundError",
+      ].includes(exception)
         ? exception
         : "Check runtime limits and Python syntax";
       return result("fail", "Program stopped. " + detail);
@@ -212,13 +240,13 @@ export async function run(unitId: string, source: string, signal?: AbortSignal):
     } catch {
       return result("fail", "Invalid result. Return JSON-compatible values and remove print calls.");
     }
-    if (!verify(unitId, actual))
+    if (!verify(unitId, actual, transfer))
       return result("fail", "A private case disagreed. Check shapes, boundary cases and numeric precision.");
     return result(
       "pass",
       exercise.cases.length +
         " cases passed." +
-        (unitId === "loss"
+        (!transfer && unitId === "loss"
           ? " Scaled inputs, 6 steps. Final MSE at rate 0.001 = " +
             (actual as number[][])[2]![4]!.toPrecision(5) +
             ", at rate 0.005 = " +

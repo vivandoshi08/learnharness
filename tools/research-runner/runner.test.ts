@@ -128,3 +128,48 @@ test("startup cleanup is scoped to stale named containers", live, async () => {
       execFileSync("docker", ["rm", cid]);
   }
 });
+
+test("second independent family checks a different task in every project", live, async () => {
+  const { advancedSolutions } = await import("./references.ts");
+  const { advancedBriefs } = await import("./index.ts");
+  assert.deepEqual(Object.keys(advancedBriefs).sort(), Object.keys(briefs).sort());
+  for (const [id, source] of Object.entries(advancedSolutions)) {
+    assert.notEqual(advancedBriefs[id], briefs[id]);
+    const result = await run(id, source, undefined, true);
+    assert.equal(result.status, "pass", id + " " + result.output);
+    assert.equal((await run(id, solutions[id]!, undefined, true)).status, "fail");
+  }
+});
+test(
+  "submission cannot impersonate infrastructure failure or expose a case through exception names",
+  live,
+  async () => {
+    for (const source of ["import os; os._exit(78)", 'raise type("SecretError",(Exception,),{})()']) {
+      const result = await run("loss", source);
+      assert.equal(result.status, "fail");
+      assert.ok(!result.output.includes("Secret"));
+    }
+  },
+);
+
+test("resetting the worker alarm does not disable the PID 1 supervisor", live, async () => {
+  const result = await run("loss", "import signal,time; signal.alarm(0); time.sleep(60)");
+  assert.equal(result.status, "fail", result.output);
+  assert.notEqual(result.output, "Wall time limit reached", "host deadline fired before supervisor");
+});
+
+test("the public loss example is correct without revealing placement answers", () => {
+  const example = /Example x=(\[.*?\]), y=(\[.*?\]), w=(.*?), rate=(.*?), steps=(\d+) yields (\[.*?\])\./.exec(
+    briefs.loss!,
+  )!;
+  const input = {
+    x: JSON.parse(example[1]!),
+    y: JSON.parse(example[2]!),
+    w: Number(example[3]),
+    rate: Number(example[4]),
+    steps: Number(example[5]),
+  };
+  assert.notDeepEqual(input.x, [1, 2]);
+  assert.deepEqual(input, exercises.loss!.cases.at(-1));
+  assert.equal(exercises.loss!.check(input as never, JSON.parse(example[6]!)), true);
+});
