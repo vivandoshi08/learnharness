@@ -101,7 +101,7 @@ export function restore(
   const defaults = fresh();
   const patch: Partial<State> = {};
   let conflicts = 0;
-  const families = new Set([...units.flatMap((u) => u.exam), ...integrative].map((i) => i.family));
+  const families = new Set([...units.flatMap((u) => [...u.exam, ...(u.final ?? [])]), ...integrative].map((i) => i.family));
   const seen = new Set(s.seen);
   for (const entry of list(data.seen ?? [])) {
     const family = text(entry, 512);
