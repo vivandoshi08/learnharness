@@ -4,6 +4,7 @@ import {units,integrative,matches,tracks} from './curricula.ts'
 import {analytics,effective,isEvidence,localDay} from './evidence.ts'
 import {plan} from './planner.ts'
 import {contradiction,policy,reasonGap,question} from './policy.ts'
+import {experiment} from './lab.ts'
 import {reviews} from './review.ts'
 import {restore} from './portable.ts'
 import {teach,type Teach} from './teach.ts'
@@ -17,6 +18,9 @@ type Revision={at:string;code:string;plan:string;hash:string;help:boolean;result
 type Project={id:string;plan:string;code:string;blocker:string;history:Revision[];help:boolean}
 type Experiment={id:string;skill:string;at:string;proposal:Record<string,string>;results:Record<string,string>[];hash:string}
 export type State={
+ goals?:{id:string;goal:string;milestone:string;deadline:string;minutes:number;target:4|5;application:string;pass:string}[]; interests?:string[];
+ lab?:{id:string;at:string;steps:number}[]
+ feedbackReviews?:{id:string;at:string;ratings:Record<string,string>;reason:string}[]
  teach?:Teach[];disclosures?:{skill:string;family:string;at:string;kind:string}[]
  recovery?:string;version:1;revision:number;profile:string;focus:string;minutes:number;target:4|5;zone:string;offsets:number[];goal:string;milestone:string;deadline:string
  policy:'Socratic'|'Original'|'Independent';recommend:boolean;paused:boolean;runner:boolean;threshold:number;pin:string;postponed:{id:string;day:string}[]
@@ -54,6 +58,11 @@ export function record(s:State,now:string,id:string,item:Item,mode:Evidence['mod
  if(!isEvidence(e))throw Error('Evidence failed verification.')
  s.evidence.push(e);return e
 }
+function focus(s:State,id:string){
+ s.focus=unit(id).id
+ const g=s.goals?.find(x=>x.id===id)
+ if(s.goals?.length){s.goal=g?.goal??'';s.milestone=g?.milestone??'';s.deadline=g?.deadline??'';if(g){s.minutes=g.minutes;s.target=g.target}}
+}
 function begin(s:State,now:string,stage:Task['stage'],items:Item[],skills:string[],help:Help){
  const exam=['exam','final'].includes(stage)
  if(!items.length||items.length!==skills.length)throw Error('Missing check.')
@@ -66,7 +75,7 @@ function practice(s:State,now:string,u:Unit,review=false){
  const pool=review?[...reviews(u.id),...u.practice,u.transfer]:[...u.practice,u.transfer]
  const prior=s.evidence.filter(e=>e.skillId===u.id)
  const last=prior.at(-1)
- const d=plan(s,now).due.find(x=>x.skillId===u.id)?.dimension
+ const d=plan(s,now).due.find(x=>x.skillId===u.id&&x.dimension!=='implement')?.dimension
  const options=pool.filter(i=>i.family!==last?.familyId&&!s.saved.some(t=>t.items.some(a=>a.family===i.family)))
  if(!options.length)throw Error('Resume a saved question first.')
  options.sort((a,b)=>Number(s.disclosures?.some(x=>x.family===a.family)??false)-Number(s.disclosures?.some(x=>x.family===b.family)??false))
@@ -154,7 +163,10 @@ export function preview(s:State,c:Input,now=new Date().toISOString()){
 }
 export function act(s:State,c:Input,now:string){
  const t=s.task,op=c.op
- if(!t&&op.startsWith('teach-'))return teach(s,c,now)
+ if(!t&&op.startsWith('teach-')){
+  if(op==='teach-start'&&c.id)focus(s,field(c,'id'))
+  return teach(s,c,now)
+ }
  if(s.teach?.some(x=>x.status==='active'))throw Error('Finish or leave your teach-back first.')
  if(t?.mode==='assess'){
   if(op==='grade')return grade(s,t,now)
@@ -202,15 +214,20 @@ export function act(s:State,c:Input,now:string){
  const u=unit(s.focus)
  s.feedback=''
  switch(op){
-  case 'focus':s.focus=unit(id).id;return
+  case 'focus':focus(s,id);return
+  case 'interest':{
+   unit(id);const interests=new Set(s.interests)
+   if(interests.has(id))interests.delete(id);else interests.add(id)
+   s.interests=[...interests];return
+  }
   case 'pin':s.pin=id?unit(id).id:'';return
   case 'postpone':s.postponed.push({id:unit(id).id,day:localDay(now,s.zone)});return
   case 'resume':{
    const i=s.saved.findIndex(x=>x.id===id);if(i<0)throw Error('No saved item.')
-   s.task=s.saved.splice(i,1)[0]!;s.focus=s.task.skills[0]!;return
+   s.task=s.saved.splice(i,1)[0]!;focus(s,s.task.skills[0]!);return
   }
   case 'learn':case 'practice':case 'review':case 'exam':case 'final':{
-   const x=id?unit(id):u;s.focus=x.id
+   const x=id?unit(id):u;focus(s,x.id)
    if(op==='exam'||op==='final')return assess(s,now,x,op==='final')
    if(s.policy==='Original'&&op!=='review'){s.feedback='Open the native '+(op==='learn'?'Teach':'Practice')+' session picker. Use this brief: '+x.objective;return}
    if(op==='learn'&&s.policy==='Socratic'&&!s.evidence.some(e=>e.skillId===x.id&&e.mode==='learn'&&e.provisional))
@@ -238,20 +255,22 @@ export function act(s:State,c:Input,now:string){
   }
   case 'settings':{
    s.recommend=c.recommend===true;s.paused=c.paused===true;s.runner=c.runner===true;s.history=c.history===true
-   s.threshold=c.threshold==='3'?3:2;s.target=c.target==='5'?5:4
+   s.threshold=c.threshold==='3'?3:2;s.target=c.target==='5'?5:4;const goal=s.goals?.find(g=>g.id===s.focus);if(goal)goal.target=s.target
    s.policy=c.policy==='Original'||c.policy==='Independent'?c.policy:'Socratic'
    const zone=field(c,'zone',80,true);localDay(now,zone);s.zone=zone
    const offsets=field(c,'offsets',100,true).split(',').map(Number)
    if(!offsets.every((n,i)=>Number.isInteger(n)&&n>(offsets[i-1]??0)&&n<=3650))throw Error('Enter increasing day offsets.')
    s.offsets=offsets;return
   }
-  case 'plan':s.minutes=Math.floor(number(c,'minutes',1,720));s.goal=field(c,'goal');s.milestone=field(c,'milestone');s.deadline=field(c,'deadline',10);return
+  case 'plan':s.minutes=Math.floor(number(c,'minutes',1,720));s.goal=field(c,'goal');s.milestone=field(c,'milestone');s.deadline=field(c,'deadline',10)
+   if(s.deadline&&!/^\d{4}-\d{2}-\d{2}$/.test(s.deadline))throw Error('Invalid date.')
+   s.goals=[...(s.goals??[]).filter(g=>g.id!==u.id),{id:u.id,goal:s.goal,milestone:s.milestone,minutes:s.minutes,deadline:s.deadline,target:s.target,application:field(c,'application')||u.project,pass:field(c,'pass')||u.rubric}];return
   case 'support':s.support[u.id]=Math.round(number(c,'help',0,4)) as Help;return
-  case 'build':s.focus=unit(id||s.focus).id;projectFor(s);return
+  case 'build':focus(s,id||s.focus);projectFor(s);return
   case 'save':case 'commit':case 'critique':case 'block':{
    const p=projectFor(s)
    p.plan=field(c,'plan',4000,op!=='save');p.code=field(c,'code',60000,op==='commit')
-   if(op==='block'){p.blocker=unit(field(c,'blocker')).id;s.focus=p.blocker;return}
+   if(op==='block'){p.blocker=unit(field(c,'blocker')).id;focus(s,p.blocker);return}
    if(op==='commit')p.history.push({at:now,plan:p.plan,code:p.code,hash:hash(p.code),help:p.help||!!s.disclosures?.some(x=>x.skill===p.id&&x.kind==='comparison')})
    if(op==='critique'){
     if(!p.history.length||p.history.at(-1)?.hash!==hash(p.code))throw Error('Commit this revision first.')
@@ -259,7 +278,20 @@ export function act(s:State,c:Input,now:string){
    }
    return
   }
-  case 'return':s.focus=unit(id).id;projectFor(s).blocker='';return
+  case 'return':focus(s,id);projectFor(s).blocker='';return
+  case 'scale':{
+   const exp=s.experiments.find(x=>x.id===id&&x.skill==='loss')
+   if(!exp||hash(exp.proposal)!==exp.hash)throw Error('Commit a prediction first.')
+   const steps=number(c,'steps',2,200);experiment(steps)
+   ;(s.lab??=[]).push({id,at:now,steps});disclose(s,'loss','loss-scaling',now,'controlled experiment');return
+  }
+  case 'reflect':{
+   const exp=s.experiments.find(x=>x.id===id)
+   if(!exp?.results.length)throw Error('Record a result before reflection.')
+   const ratings=pairs(['assumptions','falsifiability','controls','tradeOffs','evidence','revision'],c)
+   if(!Object.values(ratings).every(x=>['missing','partial','supported'].includes(x)))throw Error('Complete each criterion.')
+   ;(s.feedbackReviews??=[]).push({id,at:now,ratings,reason:field(c,'reason',2000,true)});return
+  }
   case 'propose':{
    const proposal=pairs(proposalFields,c);number(c,'confidence',0,100)
    proposal.artifact=s.projects.find(p=>p.id===u.id)?.history.at(-1)?.hash??'manual'
@@ -283,7 +315,7 @@ export function act(s:State,c:Input,now:string){
    for(const e of incoming)s.evidence.push({...e,profileId:s.profile,provisional:true,helpUsed:'unknown'})
    s.feedback='Imported as provisional evidence.';return
   }
-  case 'purge':if(c.confirm!=='ERASE')throw Error('Type ERASE to confirm.');Object.assign(s,fresh(),{revision:s.revision});delete s.recovery;delete s.teach;delete s.disclosures;return
+  case 'purge':if(c.confirm!=='ERASE')throw Error('Type ERASE to confirm.');Object.assign(s,fresh(),{revision:s.revision});delete s.recovery;delete s.teach;delete s.disclosures;delete s.lab;delete s.feedbackReviews;delete s.goals;delete s.interests;return
   default:throw Error('Unknown action.')
  }
 }
@@ -298,5 +330,5 @@ export function present(s:State,now:string){
  return {revision:s.revision,task,view:{...rest,...plan(s,now),saved:saved.map(x=>({id:x.id,stage:x.stage,skill:x.skills[0]})),tracks,
   current:effective(s.evidence),stats:analytics(s.evidence,s.assessment.filter(a=>a.status==='abandoned').length),
   available:u.exam.filter(i=>!seen.includes(i.family)).length,brief:u.project,advancedBrief:advancedBriefs[u.id]??'',codeBrief:briefs[u.id]??'',setup,discovery:u.discovery,
-  experiments:s.experiments.map(e=>({...e,reference:e.results.length?unit(e.skill).reference:'',rubric:e.results.length?unit(e.skill).rubric:''}))}}
+  experiments:s.experiments.map(e=>({...e,runs:s.lab?.filter(r=>r.id===e.id).map(r=>({...r,results:experiment(r.steps)}))??[],reference:e.results.length?unit(e.skill).reference:'',rubric:e.results.length?unit(e.skill).rubric:''}))}}
 }

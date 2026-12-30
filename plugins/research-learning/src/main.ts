@@ -124,15 +124,22 @@ function mount(ctx:PluginFrontendContext,host:HTMLElement,signal:AbortSignal,sta
    el('h1',focus.title,body);text(v.goal||focus.objective)
    const edit=details(v.minutes+' minutes today · '+(v.milestone||'Set a weekly milestone'))
    const goal=input(edit,'goal','Long-term capability',v.goal),milestone=input(edit,'milestone','Weekly deliverable',v.milestone),deadline=input(edit,'deadline','Due',v.deadline,'date'),minutes=input(edit,'minutes','Available minutes',String(v.minutes),'number')
-   button(edit,'Update plan',()=>send('plan',{goal:goal.value,milestone:milestone.value,minutes:minutes.value,deadline:deadline.value}))
+   const g=v.goals?.find(x=>x.id===v.focus)
+   const application=input(edit,'application','Application',g?.application??v.brief,'area'),pass=input(edit,'pass','Pass condition',g?.pass??'')
+   button(edit,'Update plan',()=>send('plan',{application:application.value,pass:pass.value,goal:goal.value,milestone:milestone.value,minutes:minutes.value,deadline:deadline.value}))
+   if(v.goals?.length){
+    const goals=details('Saved goals')
+    for(const g of v.goals)button(goals,(g.goal||g.id)+' · '+(g.deadline||'open'),()=>send('focus',{id:g.id}))
+   }
    for(const x of v.saved)button(body,'Resume '+x.skill+' · '+x.stage,()=>send('resume',{id:x.id}))
    for(const p of v.projects)button(body,'Return to '+p.id+(p.blocker?' · blocked on '+p.blocker:''),()=>send('return',{id:p.id},'Build'))
    v.activities.forEach((a,i)=>{
     const box=i===0?el('section','',body):details(names(a.op)+' · '+a.id+' · '+a.minutes+' min')
     if(!i){small('UP NEXT   /   '+a.minutes+' MIN',box);heading(v.map.find(x=>x.id===a.id)!.title,box)}
     text(a.reason,box);const r=row(box)
-    button(r,'Continue',()=>send(a.op,{id:a.id},a.op==='build'?'Build':'Today'),true)
+    button(r,'Continue',()=>send(a.op,{id:a.id,dimension:'dimension' in a?a.dimension:undefined},a.op==='build'?'Build':'Today'),true)
     button(r,v.pin===a.id?'Unpin':'Pin',()=>send('pin',{id:v.pin===a.id?'':a.id}))
+    if(i===0&&v.activities[1])button(r,'Swap',()=>send('pin',{id:v.activities[1]!.id}))
     button(r,'Postpone',()=>send('postpone',{id:a.id}))
    })
    small(v.due.length+' due · '+v.reserve+' min for exploration · '+v.left+' min free')
@@ -140,6 +147,7 @@ function mount(ctx:PluginFrontendContext,host:HTMLElement,signal:AbortSignal,sta
    const actions=row()
    button(actions,'Learn',()=>send('learn'),true);button(actions,'Practice',()=>send('practice'))
    button(actions,'Read explanation',()=>send('explain'))
+   button(actions,v.interests?.includes(v.focus)?'Remove interest':'Add interest',()=>send('interest',{id:v.focus}))
    button(actions,'Native sessions',()=>ctx.app.openHome())
    const help=select(body,'Assistance · '+v.policy,[['4','4 · Guided'],['3','3 · Milestones'],['2','2 · Hint on request'],['1','1 · Critique after commitment'],['0','0 · Silent']],String(v.support[v.focus]??2))
    help.onchange=()=>send('support',{help:help.value})
@@ -225,7 +233,35 @@ function mount(ctx:PluginFrontendContext,host:HTMLElement,signal:AbortSignal,sta
     if(x===v.experiments.at(-1))box.open=true
     small('Prediction · '+x.hash.slice(0,12),box)
     for(const record of [x.proposal,...x.results]){const dl=el('dl','',box);for(const [k,val] of Object.entries(record)){el('dt',names(k),dl);el('dd',val,dl)}}
+    if(x.skill==='loss'){
+     const lab=details('Controlled test · feature scaling',box)
+     const steps=input(lab,'steps','Updates per condition','12','number')
+     button(lab,'Run fixed experiment',()=>send('scale',{id:x.id,steps:steps.value}))
+     if(x.runs.length)lab.open=true
+     for(const run of x.runs){
+      small(run.at+' · '+run.steps+' steps · same targets, starting at zero',lab)
+      for(const result of run.results){
+       text('Scale ×'+result.scale+' · step '+result.rate+' · '+result.trend,lab)
+       const trace=result.trace
+       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+       svg.setAttribute('viewBox','0 0 320 56');svg.setAttribute('aria-hidden','true')
+       const line=document.createElementNS(svg.namespaceURI,'polyline')
+       const ys=trace.map(z=>Math.log10(Math.max(z,1e-30))),min=Math.min(...ys),max=Math.max(...ys)
+       line.setAttribute('points',ys.map((y,i)=>[4+312*i/(ys.length-1),52-48*(y-min)/(max-min||1)].join(',')).join(' '))
+       line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','1.5');svg.append(line);lab.append(svg)
+       small('Log loss · '+trace[0]+' → '+trace.at(-1)!.toPrecision(4)+' · curvature '+result.curvature+' · optimum '+result.optimum,lab)
+      }
+     }
+    }
     if(x.reference){heading('Compare mechanisms',box);text(x.reference,box);text(x.rubric,box);small('A different design can work. These notes do not certify novelty.',box)}
+    if(x.results.length){
+     const reflection=details('Evaluate the investigation',box)
+     text('Judge the design on its evidence. Agreement with the reference is optional.',reflection)
+     const ratings=['assumptions','falsifiability','controls','tradeOffs','evidence','revision'].map(k=>[k,select(reflection,names(k),[['missing'],['partial'],['supported']],'partial')] as const)
+     const reason=input(reflection,'reason','Cite results and justify the ratings','','area')
+     button(reflection,'Save evaluation',()=>send('reflect',{id:x.id,reason:reason.value,...Object.fromEntries(ratings.map(([k,f])=>[k,f.value]))}))
+     for(const r of v.feedbackReviews?.filter(r=>r.id===x.id)??[])text(r.at+' · '+r.reason+'\n'+Object.entries(r.ratings).map(([k,v])=>names(k)+' '+v).join(' · '),reflection)
+    }
     const edit=x.results.length?details('Append a dated correction',box):box
     const values=form(edit,['outcome','results','alternativeExplanation','reflection','nextQuestion','privateNotes'])
     button(edit,'Record results',()=>send('result',{...values(),id:x.id}),true)
