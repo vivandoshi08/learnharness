@@ -167,3 +167,43 @@
     font-size: 0.85rem;
   }
 }
+.rl .rl-equation {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block: 0.25rem;
+  margin-block: 0.65rem;
+}
+.rl .rl-equation .katex-display {
+  margin: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.rl .rl-inline {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow-x: auto;
+}
+.rl .katex {
+  white-space: nowrap;
+  letter-spacing: normal;
+  overflow-wrap: normal;
+  text-wrap: nowrap;
+}
+.rl .rl-math-preview {
+  border-left: 2px solid var(--border);
+  padding-inline: 0.9rem;
+  margin: 0.25rem 0 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 520px) {
+  .rl .rl-math-preview {
+    padding-inline: 0.5rem 0;
+  }
+  .rl .rl-equation .katex {
+    font-size: 1.05em;
+  }
+}

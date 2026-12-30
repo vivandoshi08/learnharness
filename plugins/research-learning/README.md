@@ -55,3 +55,7 @@ In this checkout, say **“Continue my math-to-transformers lesson”**. Read th
 Today shows a pending T3 question. Save your answer there or in T3. Return to T3 for your next question. Refresh an open page after switching. Journal keeps the discussion and separates hints from later feedback. These notes can guide teaching but grant no automatic grades. T3 receives the turns and study data it reads, subject to your chosen provider. Erasing the plugin profile leaves T3 transcripts, exports and backups alone.
 
 Stop older launchers before upgrading from 0.1.0. Build the plugin and run `npm --prefix plugins/research-learning run -s study -- --upgrade </dev/null` from the repository root. This backs up a changed installation before upgrading. Use only the dedicated launcher to open its profile.
+
+## Math
+
+Use `$x_i$` or `\(x_i\)` inline, and `$$...$$` or `\[...\]` for a separate equation. In Today, type math into Your reasoning to see a preview. Your original text stays editable. For graded numeric questions, enter the number in the answer box and put your LaTeX in Reasoning. Code, unsupported expressions and unfinished delimiters remain plain text. Long equations scroll horizontally. In T3, enable **Settings → Appearance → Render math** on each device.

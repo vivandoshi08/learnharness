@@ -27,7 +27,13 @@ const frontend = await build({
   platform: "browser",
   metafile: true,
 });
-if (Object.keys(frontend.metafile.inputs).some((file) => file !== "src/main.ts"))
+const allowed = new Set([
+  "src/main.ts",
+  "src/math.ts",
+  "../../node_modules/katex/dist/katex.mjs",
+  "node_modules/katex/dist/katex.mjs",
+]);
+if (Object.keys(frontend.metafile.inputs).some((file) => !allowed.has(file)))
   throw Error("Unexpected browser dependency. Keep private items and grading code on the server.");
 await build({
   ...common,

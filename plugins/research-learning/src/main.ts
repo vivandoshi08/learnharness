@@ -1,3 +1,4 @@
+import { attachPreview, renderProse } from "./math.ts";
 import type { PluginFrontendContext } from "learnharness-plugin-api";
 import type { Snapshot } from "./backend.ts";
 type Args = Record<string, unknown>;
@@ -64,7 +65,9 @@ function mount(
     cls = "",
   ) {
     const node = document.createElement(tag);
-    node.textContent = text;
+    if (text && (["h1", "h2", "p", "dd", "summary", "small"].includes(tag) || cls === "rl-feedback"))
+      renderProse(node, text);
+    else node.textContent = text;
     node.className = cls;
     parent.append(node);
     return node;
@@ -99,6 +102,7 @@ function mount(
     if (f instanceof HTMLInputElement) f.type = kind;
     f.name = key;
     f.value = value;
+    if (f instanceof HTMLTextAreaElement && key !== "code") attachPreview(f, parent);
     return f;
   }
   function select(parent: HTMLElement, label: string, values: string[][], value: string) {
@@ -590,6 +594,7 @@ function mount(
           button(box, "Load source", () => {
             code.value = x.code;
             plan.value = x.plan;
+            plan.dispatchEvent(new Event("input"));
           });
         }
       }

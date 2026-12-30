@@ -43,7 +43,12 @@ async function stop() {
   }
 }
 try {
-  const ask = { op: "ask", topic: "Diagnostic 1 of 5", question: "How would you model this sale?" };
+  const ask = {
+    op: "ask",
+    topic: "Diagnostic 1 of 5",
+    question: String.raw`Given a feature vector $x$, how would you model this sale?
+\[x = \begin{bmatrix}2000 \\ 3 \\ 15\end{bmatrix}\]`,
+  };
   const first = client({ ...ask, revision: 0 });
   assert.equal(first.dialogue[0].question, ask.question);
   const read = { op: "read" };
@@ -72,14 +77,43 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = "http://localhost:" + port;
   await page.setRequestInterception(true);
-  page.on("request", (r) => (new URL(r.url()).origin === origin ? r.continue() : r.abort()));
+  const inference = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (
+      r.method() === "POST" &&
+      (/^\/api\/(?:chat|chats\/[^/]+\/side-chats)(?:\/|$)/.test(url.pathname) ||
+        (url.pathname.endsWith("/research-learning/call") && r.postData()?.includes('"op":"coach"')))
+    ) {
+      inference.push(url.pathname);
+      return r.abort();
+    }
+    return url.origin === origin ? r.continue() : r.abort();
+  });
   await page.setViewport({ width: 1100, height: 830 });
   await page.goto(origin + "/plugins/research-learning/today", { waitUntil: "domcontentloaded" });
   await page.waitForSelector('.rl textarea[name="reply"]', { visible: true });
-  assert.ok((await page.$eval(".rl", (e) => e.innerText)).includes(ask.question));
+  await page.waitForSelector(".rl .katex-display .katex", { visible: true });
+  assert.equal(await page.$$eval(".rl .katex", (nodes) => nodes.length), 2);
+  assert.match(await page.$eval(".rl", (e) => e.innerText), /how would you model this sale/);
+  assert.equal(client(read).dialogue[0].question, ask.question);
   if (process.env.LH_SCREENSHOTS)
     await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, "lh-t3.png") });
-  await page.type('.rl textarea[name="reply"]', "My own hypothesis.");
+  const answer = String.raw`My own hypothesis for \(x_1\).
+$$\operatorname{area}(x) = x_1 \;\text{square feet} = \frac{x_1}{9}\;\text{square yards}$$`;
+  await page.type('.rl textarea[name="reply"]', answer);
+  const preview = ".rl .rl-math-preview";
+  await page.waitForSelector(preview + " .katex-display .katex", { visible: true });
+  assert.equal(await page.$$eval(preview + " .katex", (nodes) => nodes.length), 2);
+  assert.equal(await page.$eval('.rl textarea[name="reply"]', (e) => e.value), answer);
+  await page.setViewport({ width: 430, height: 800 });
+  if (await page.$('[aria-label="Close sidebar"]')) await page.click('[aria-label="Close sidebar"]');
+  await page.waitForFunction(() => document.querySelector(".rl")?.clientWidth > 350);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  assert.ok(await page.$eval(".rl", (e) => e.scrollWidth <= e.clientWidth + 2), "math overflowed the page");
+  if (process.env.LH_SCREENSHOTS)
+    await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, "lh-math-narrow.png") });
+  await page.setViewport({ width: 1100, height: 830 });
   await page.type('.rl input[name="confidence"]', "0");
   const click = async (label) =>
     page.evaluate((label) => {
@@ -91,17 +125,34 @@ try {
   await page.waitForFunction(() => document.querySelector(".rl")?.innerText.includes("Response saved"));
   client(read, /Stop the running study app/, ["--upgrade"]);
   const second = client(read);
-  assert.equal(second.dialogue[0].answer, "My own hypothesis.");
+  assert.equal(second.dialogue[0].answer, answer);
   assert.equal(second.dialogue[0].confidence, 0);
+  await click("Journal");
+  await page.evaluate(() => {
+    const history = [...document.querySelectorAll(".rl summary")].find((s) =>
+      s.innerText.startsWith("T3 discussion"),
+    );
+    history.click();
+  });
+  await page.waitForSelector(".rl details details summary", { visible: true });
+  await page.click(".rl details details summary");
+  await page.waitForSelector(".rl details details .katex-display", { visible: true });
+  assert.equal(await page.$$eval(".rl details details .katex", (nodes) => nodes.length), 4);
+  await click("Today");
   client({ op: "reply", revision: first.revision, answer: "stale" }, /profile changed/);
   const third = client({
     ...ask,
     revision: second.revision,
-    question: "What would falsify that hypothesis?",
+    question: 'What would falsify that hypothesis? Keep `$raw$` literal. <img id="math-injection" src="/invalid">',
   });
   await click("Refresh from T3");
   await page.waitForSelector('.rl textarea[name="reply"]');
-  assert.ok((await page.$eval(".rl", (e) => e.innerText)).includes(third.dialogue.at(-1).question));
+  const prose = await page.$eval(".rl", (e) => e.innerText);
+  assert.ok(prose.includes("$raw$") && prose.includes('<img id="math-injection"'));
+  assert.equal(await page.$(".rl #math-injection, .rl .katex"), null);
+  assert.equal(client(read).dialogue.at(-1).answer, undefined);
+  assert.deepEqual(inference, []);
+  console.log("Math · T3 source, Today, live preview, narrow layout, Journal and literal markup");
   console.log("T3 ↔ Chrome · bidirectional handoff, zero confidence, stale reply refused");
   let revision = third.revision;
   const send = (op, fields = {}) => {
