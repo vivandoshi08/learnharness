@@ -39,6 +39,12 @@ function expand(parent: HTMLElement, key: string, label: string, status = "") {
   return box;
 }
 
+export function renderAnswer(parent: HTMLElement, answer = "") {
+  const source = answer.match(/^(`{3,})python\n([\s\S]*)\n\1$/);
+  if (source) item(parent, "pre", "", "rl-source").textContent = source[2]!;
+  else item(parent, "p", answer);
+}
+
 export function overview(parent: HTMLElement, v: View) {
   const panel = item(parent, "div", "", "rl-companion");
   const { active, next, topic, gaps, pending, units, recallDue } = v.companion;
@@ -111,7 +117,7 @@ export function overview(parent: HTMLElement, v: View) {
     const detail = expand(main, "turn-" + last.id, "Latest reasoning", date(last.answeredAt ?? last.at));
     item(detail, "p", last.question);
     item(detail, "strong", "Your answer");
-    item(detail, "p", last.answer);
+    renderAnswer(detail, last.answer);
     if (last.note) {
       item(detail, "strong", "Tutor notes");
       item(detail, "p", last.note);
@@ -146,7 +152,7 @@ export function overview(parent: HTMLElement, v: View) {
     const row = expand(target, "gap-" + gap.id, gap.gap);
     item(row, "small", gap.topic + " · " + date(source.answeredAt ?? source.at));
     item(row, "p", source.question);
-    item(row, "p", source.answer);
+    renderAnswer(row, source.answer);
   }
   if (earlier) rail.append(earlier);
   if (!issues.length && !gaps.length)

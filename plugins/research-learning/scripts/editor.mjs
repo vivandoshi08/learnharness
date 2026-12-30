@@ -1,6 +1,7 @@
 // This local-only adapter belongs to the T3 client. Nothing over the plugin
 // HTTP bridge can launch an editor or ask the operating system to read a path.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -40,6 +41,22 @@ export function readSource(home, name) {
   } finally {
     fs.closeSync(fd);
   }
+}
+
+export function fingerprint(text = "") {
+  return createHash("sha256").update(checked(text)).digest("hex");
+}
+
+export function starterHash(text = "") {
+  return fingerprint(checked(text).replaceAll("\r\n", "\n").trim());
+}
+
+// Check availability before the journal mutation, create exclusively only
+// after it succeeds. A rejected question must not leave an orphan starter.
+export function checkNew(home, name) {
+  const file = resolveNote(home, name);
+  if (fs.lstatSync(file, { throwIfNoEntry: false }))
+    throw Error("Notebook already exists. Use a fresh name.");
 }
 
 export function prepare(home, name, starter = "") {

@@ -1,3 +1,4 @@
+import { renderAnswer } from "./overview.ts";
 import { follow } from "./live.ts";
 import { notebook, notebookState } from "./notebook.ts";
 import { attachPreview, renderProse } from "./math.ts";
@@ -788,7 +789,7 @@ function mount(
             if (turn === pending) button(entry, "Answer on Today", () => go("Today"));
             else if (turn.answer) {
               small("Your response", entry);
-              text(turn.answer, entry);
+              renderAnswer(entry, turn.answer);
             } else small("Skipped", entry);
             if (turn.confidence !== undefined) small("Confidence · " + turn.confidence + "%", entry);
             if (turn.assisted) small("Received help", entry);

@@ -1,7 +1,7 @@
 import type { Snapshot } from "./backend.ts";
 import { graph } from "./graph.ts";
 import { renderProse } from "./math.ts";
-import { overview } from "./overview.ts";
+import { overview, renderAnswer } from "./overview.ts";
 
 type View = NonNullable<Snapshot["view"]>;
 export type Notebook = {
@@ -290,9 +290,7 @@ export function notebook(
       prose("p", turn.question);
       if (turn.notebook && !turn.imported) add(article, "small", "", "Editor · " + turn.notebook);
       prose("h2", "My reasoning");
-      const source = turn.answer?.match(/^(`{3,})python\n([\s\S]*)\n\1$/);
-      if (source) add(article, "pre", "rl-source", source[2]);
-      else prose("p", turn.answer ?? "Open in T3");
+      renderAnswer(article, turn.answer ?? "Open in T3");
       if (turn.answer === "") add(article, "small", "", "Skipped");
       if (turn.assisted || turn.feedbackAt || turn.confidence !== undefined)
         add(

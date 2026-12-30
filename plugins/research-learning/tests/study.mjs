@@ -249,6 +249,17 @@ $$e_1=+3,\qquad e_2=-3$$`,
   send("close-question");
   const sourceFile = "small-model.py";
   const starter = "# Exercise\nvalues = [1, 2]\n";
+  client(
+    {
+      op: "ask",
+      revision,
+      topic: "Test",
+      question: "Two? Questions?",
+      editor: { name: sourceFile, starter, open: false },
+    },
+    /one authored/,
+  );
+  assert.ok(!fs.existsSync(path.join(profile, "notebooks", sourceFile)));
   const coding = send("ask", {
     topic: "Implement",
     question: "How would you total these values?",
@@ -260,11 +271,26 @@ $$e_1=+3,\qquad e_2=-3$$`,
   assert.equal(coding.editor.opened, false);
   await overview(sourceFile);
   const code = "# Learner draft\nfor value in values:\n    print(value)\n";
+  const initial = send("read-file", { sourceFile });
+  const relay = { op: "reply", sourceFile, id, revision, relay: "learner", fileVersion: initial.fileVersion };
+  client(relay, /starter/);
   fs.writeFileSync(coding.editor.path, code);
+  client(relay, /again/);
   assert.equal(send("editor", { id, sourceFile, starter, open: false }).created, false);
-  assert.equal(send("read-file", { sourceFile }).code, code);
-  client({ op: "reply", sourceFile, id, revision }, /relay/);
-  const response = send("reply", { id, sourceFile, relay: "learner" });
+  const { code: saved, fileVersion } = send("read-file", { sourceFile });
+  assert.equal(saved, code);
+  client({ op: "reply", sourceFile, id, revision, fileVersion }, /relay/);
+  const response = send("reply", { id, sourceFile, fileVersion, relay: "learner" });
+  client(
+    {
+      op: "ask",
+      revision,
+      topic: "Test",
+      question: "Another question?",
+      editor: { name: sourceFile, starter, open: false },
+    },
+    /already exists/,
+  );
   assert.ok(response.dialogue.at(-1).answer.includes(code));
   assert.equal(response.companion.active.checks, 0);
   await page.waitForFunction(
@@ -272,6 +298,7 @@ $$e_1=+3,\qquad e_2=-3$$`,
     {},
     revision,
   );
+  assert.equal(await page.$eval(".rl-companion pre.rl-source", (el) => el.textContent), code);
   await page.click('.rl-tree [data-note="' + id + '"]');
   assert.equal(await page.$eval(".rl-note pre", (el) => el.textContent), code);
   await page.click('.rl-tab [data-note="home"]');
@@ -283,8 +310,14 @@ $$e_1=+3,\qquad e_2=-3$$`,
   send("skip");
   assert.ok(send("build", { section: "build" }).codeBrief);
   assert.equal(
-    send("save", { section: "build", id: "loss", sourceFile, relay: "learner", plan: "Compare predictions" })
-      .project.code,
+    send("save", {
+      section: "build",
+      id: "loss",
+      sourceFile,
+      fileVersion,
+      relay: "learner",
+      plan: "Compare predictions",
+    }).project.code,
     code,
   );
   const proposal = Object.fromEntries(

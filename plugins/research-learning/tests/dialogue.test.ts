@@ -308,3 +308,20 @@ test("Assisted or corrected work cannot close a tutor observation", () => {
   assert.throws(() => act(s, { ...reply, resolves }, later), /without help/);
   assert.equal(s.dialogue![1]!.answer, undefined);
 });
+
+test("an existing local discussion can attach one editor and keep Markdown whitespace on restart", () => {
+  const s = fresh();
+  act(s, ask, now);
+  const id = s.dialogue![0]!.id;
+  const binding = { op: "attach-file", id, notebook: "derivation.md", starterHash: "0".repeat(64) };
+  assert.throws(() => act(s, { ...binding, id: "other" }, now));
+  assert.throws(() => act(s, { ...binding, notebook: "../private.md" }, now));
+  act(s, binding, now);
+  assert.throws(() => act(s, binding, now));
+  const answer = "    indented line\n\n";
+  act(s, { ...reply, id, answer }, later);
+  const other = fresh();
+  restore(other, JSON.stringify(checkpoint(s, later)), true, later);
+  assert.equal(other.dialogue![0]!.answer, answer);
+  assert.equal(other.dialogue![0]!.imported, true);
+});

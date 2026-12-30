@@ -21,6 +21,7 @@ export type Turn = {
   gap?: string;
   resolves?: string;
   notebook?: string;
+  starterHash?: string;
   imported?: true;
 };
 
@@ -39,12 +40,15 @@ const keys = new Set([
   "gap",
   "resolves",
   "notebook",
+  "starterHash",
   "imported",
 ]);
 const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !!v.trim();
 
 const validName = (v: unknown): v is string =>
   typeof v === "string" && /^[a-z0-9][a-z0-9-]{0,79}\.(py|md)$/.test(v);
+
+const digest = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
 
 function timestamp(v: string, earliest: string) {
   return text(v, 24) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v && v >= earliest;
@@ -88,6 +92,7 @@ export function validDialogue(value: unknown): value is Turn[] {
         text(t.topic, 160) &&
         text(t.question, 4000) &&
         (t.notebook === undefined || validName(t.notebook)) &&
+        (t.starterHash === undefined || (!!t.notebook && digest(t.starterHash))) &&
         typeof t.assisted === "boolean" &&
         (t.imported === undefined || t.imported === true) &&
         (t.note === undefined ? !t.assisted : text(t.note, 8000)) &&
@@ -103,7 +108,8 @@ function questionTurn(s: State, c: Input, now: string): Turn {
   const topic = field(c, "topic", 160, true);
   const question = singleQuestion(field(c, "question", 4000, true));
   const notebook = c.notebook;
-  if (notebook !== undefined && !validName(notebook)) throw Error("Invalid notebook name.");
+  if (notebook !== undefined && (!validName(notebook) || !digest(c.starterHash)))
+    throw Error("Invalid notebook name.");
   return {
     id: randomUUID(),
     at: now,
@@ -111,7 +117,9 @@ function questionTurn(s: State, c: Input, now: string): Turn {
     topic,
     question,
     assisted: false,
-    ...(typeof notebook === "string" ? { notebook } : {}),
+    ...(typeof notebook === "string" && digest(c.starterHash)
+      ? { notebook, starterHash: c.starterHash }
+      : {}),
   };
 }
 
@@ -154,9 +162,16 @@ export function dialogue(s: State, c: Input, now: string) {
   )
     throw Error("No matching pending question. Refresh and try again.");
   if (c.op === "attach-file") {
-    if (turn.imported || c.id !== turn.id || turn.notebook || !validName(c.notebook))
+    if (
+      turn.imported ||
+      c.id !== turn.id ||
+      turn.notebook ||
+      !validName(c.notebook) ||
+      !digest(c.starterHash)
+    )
       throw Error("Choose an open local question without an attached file.");
     turn.notebook = c.notebook;
+    turn.starterHash = c.starterHash;
     return;
   }
   if (c.op === "close-question") {
@@ -199,7 +214,7 @@ export function dialogue(s: State, c: Input, now: string) {
   if (gap) turn.gap = gap;
   if (typeof c.resolves === "string") turn.resolves = c.resolves;
   turn.answeredAt = now;
-  turn.answer = answer;
+  turn.answer = turn.notebook?.endsWith(".md") && typeof c.answer === "string" ? c.answer : answer;
   if (feedback) assist(s, turn, now);
   if (next) s.dialogue!.push(next);
   s.feedback = "Response saved for discussion. No grade assigned.";

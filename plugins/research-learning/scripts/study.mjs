@@ -1,7 +1,7 @@
 // A project-local client. Never parse the private journal or load answer banks here.
 import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-import { prepare, readSource, openEditor } from "./editor.mjs";
+import { checkNew, starterHash, fingerprint, prepare, readSource, openEditor } from "./editor.mjs";
 import { acquire, instance, root, home } from "./profile.mjs";
 
 const plugin = "research-learning";
@@ -147,7 +147,7 @@ async function main() {
   const isEditor = input.op === "editor" || input.op === "read-file";
   const { editor } = input;
   delete input.editor;
-  let nextPad;
+
   const result = await withHost(async (call) => {
     if (!isEditor && input.sourceFile === undefined && editor === undefined) return call(input);
     const state = await call({ op: "read" });
@@ -159,32 +159,54 @@ async function main() {
       if (!editor || !["ask", "advance"].includes(input.op))
         throw Error("Attach the editor to a discussion question.");
       input.notebook = editor.name;
-      nextPad = prepare(home, editor.name, editor.starter);
+      checkNew(home, editor.name);
+      input.starterHash = starterHash(editor.starter);
       if (input.sourceFile === undefined) return call(input);
     }
     if (input.op === "editor") {
-      const pad = prepare(home, name, input.starter);
       const pending = state.view.dialogue?.at(-1);
       let current = revision;
       if (input.id) {
         if (!pending || pending.id !== input.id || pending.imported || pending.answer !== undefined)
           throw Error("Choose the pending local question.");
-        if (!pending.notebook)
-          current = (await call({ op: "attach-file", id: pending.id, notebook: name, revision })).revision;
-        else if (pending.notebook !== name) throw Error("A different file is attached to this turn.");
+        if (!pending.notebook) {
+          if (input.reuse !== true) checkNew(home, name);
+          else {
+            readSource(home, name);
+            if (typeof input.starter !== "string")
+              throw Error("Include the original starter when attaching an existing file.");
+          }
+          current = (
+            await call({
+              op: "attach-file",
+              id: pending.id,
+              notebook: name,
+              revision,
+              starterHash: starterHash(input.starter),
+            })
+          ).revision;
+        } else if (pending.notebook !== name) throw Error("A different file is attached to this turn.");
       }
+      const pad = prepare(home, name, input.starter);
       return { revision: current, ...pad, opened: input.open !== false && openEditor(pad.path) };
     }
     const code = readSource(home, name);
-    if (input.op === "read-file") return { revision, sourceFile: name, code };
+    const fileVersion = fingerprint(code);
+    if (input.op === "read-file") return { revision, sourceFile: name, code, fileVersion };
+    if (input.fileVersion !== fileVersion) throw Error("Read the saved file again before relaying work.");
     if (input.relay !== "learner") throw Error("Only relay the learner's own file. Include relay=learner.");
     if (!code.trim()) throw Error("No work saved yet.");
+    if (
+      state.view.dialogue?.some(
+        (t) => !t.imported && t.notebook === name && t.starterHash === starterHash(code),
+      )
+    )
+      throw Error("Only the starter is saved. Wait for the learner’s work.");
     if (["reply", "advance"].includes(input.op)) {
       const pending = state.view.dialogue?.at(-1);
       if (!pending || pending.answer !== undefined || pending.id !== input.id || pending.imported)
         throw Error("Match a local pending discussion before saving a file response.");
-      if (pending.notebook && pending.notebook !== name)
-        throw Error("Use this question’s attached notebook.");
+      if (pending.notebook !== name) throw Error("Use this question’s attached notebook.");
       const fence = "`".repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((s) => s.length + 1)));
       const answer = name.endsWith(".py") ? fence + "python\n" + code + "\n" + fence : code;
       if (answer.length > 12000) throw Error("Use a Build draft for work over 12,000 characters.");
@@ -198,8 +220,12 @@ async function main() {
     isEditor || ["native-plan", "export", "preview", "cancel"].includes(input.op)
       ? result
       : summary(result, section);
-  if (nextPad && result.view)
-    out.editor = { ...nextPad, opened: editor.open !== false && openEditor(nextPad.path) };
+  if (editor && result.view) {
+    const pad = prepare(home, editor.name, editor.starter);
+    if (!pad.created)
+      throw Error("Question saved but the notebook name was taken. Check the file before continuing.");
+    out.editor = { ...pad, opened: editor.open !== false && openEditor(pad.path) };
+  }
   process.stdout.write(JSON.stringify(out ?? null) + "\n");
 }
 main().catch((error) => {
