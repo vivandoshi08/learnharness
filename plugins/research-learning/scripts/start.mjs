@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { root, acquire, instance } from "./profile.mjs";
+import { follow } from "./sync.mjs";
+import { root, acquire, instance, home } from "./profile.mjs";
 
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid port.");
@@ -26,4 +27,5 @@ process.argv = [
   "-p",
   String(port),
 ];
+follow(home, port, nonce);
 await import(process.argv[1]);

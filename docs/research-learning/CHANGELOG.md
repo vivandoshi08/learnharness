@@ -23,3 +23,6 @@ KaTeX renders delimited mathematics with the host fonts. Prose editors show loca
 |2075735f, ce074b78, 4215a978|Provider parity, Chrome, Electron, populated upgrade and rollback|
 |722fe038, ceb6837c|Matched comparisons and bounded question selection|
 |9750d8c2, 49273e0c|Disclosure restoration, audit regression tests, accessibility and packaging|
+
+## 0.4.0
+Subject-aware discussions, concept-level notebook, interactive graphs, local vault sync and optional Learner Companion plugin. See [installation and limits](OBSIDIAN.md).

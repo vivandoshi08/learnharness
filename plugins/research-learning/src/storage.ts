@@ -2,7 +2,7 @@ import type { PluginStorage, PluginWriteScope } from "learnharness-plugin-api";
 import { fresh, hash, type State } from "./engine.ts";
 import { isEvidence } from "./evidence.ts";
 import { validateTeach } from "./teach.ts";
-import { validDialogue } from "./dialogue.ts";
+import { isDiscussion, validDialogue } from "./dialogue.ts";
 import { units } from "./curricula.ts";
 
 const JOURNAL = "journal.jsonl";
@@ -83,6 +83,8 @@ function valid(value: unknown): value is State {
     )
       return false;
     new Intl.DateTimeFormat("en", { timeZone: s.zone });
+    const localDiscussion = (id: string) =>
+      text(id) && isDiscussion(id) && !!s.dialogue?.some((t) => !t.imported && t.skill === id);
     return (
       (!s.goals ||
         (Array.isArray(s.goals) &&
@@ -106,6 +108,7 @@ function valid(value: unknown): value is State {
           s.feedbackReviews.every((r) => text(r.id) && text(r.at) && text(r.reason) && notes(r.ratings)))) &&
       (!s.teach || (Array.isArray(s.teach) && s.teach.every(validateTeach))) &&
       (s.dialogue === undefined || validDialogue(s.dialogue)) &&
+      (s.discussionFocus === undefined || localDiscussion(s.discussionFocus)) &&
       (!s.disclosures ||
         (Array.isArray(s.disclosures) &&
           s.disclosures.every((d) => [d.skill, d.family, d.at, d.kind].every(text)))) &&
@@ -133,7 +136,7 @@ function valid(value: unknown): value is State {
       Array.isArray(s.links) &&
       s.links.every((l) => skill(l.skill) && text(l.session) && text(l.graph)) &&
       Array.isArray(s.postponed) &&
-      s.postponed.every((p) => skill(p.id) && text(p.day)) &&
+      s.postponed.every((p) => text(p.day) && (skill(p.id) || localDiscussion(p.id))) &&
       Array.isArray(s.comparisons) &&
       s.comparisons.every((c) => [c.at, c.design, c.outcome, c.skills].every(text)) &&
       Array.isArray(s.assessment) &&

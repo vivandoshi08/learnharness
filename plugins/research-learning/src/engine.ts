@@ -11,7 +11,7 @@ import { experiment } from "./lab.ts";
 import { reviews } from "./review.ts";
 import { restore } from "./portable.ts";
 import { teach, type Teach } from "./teach.ts";
-import { dialogue, type Turn } from "./dialogue.ts";
+import { dialogue, eraseSubject, isDiscussion, type Turn } from "./dialogue.ts";
 import { advancedBriefs, briefs, setup } from "../../../tools/research-runner/index.ts";
 export const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const uid = () => randomUUID() as string;
@@ -68,6 +68,7 @@ type Experiment = {
 };
 export type State = {
   dialogue?: Turn[];
+  discussionFocus?: string;
   purgeEpoch?: number;
   goals?: {
     id: string;
@@ -237,6 +238,7 @@ export function record(
 }
 function focus(s: State, id: string) {
   s.focus = unit(id).id;
+  delete s.discussionFocus;
   const g = s.goals?.find((x) => x.id === id);
   if (s.goals?.length) {
     s.goal = g?.goal ?? "";
@@ -657,7 +659,16 @@ export function act(s: State, c: Input, now: string) {
     case "advance":
     case "assist":
     case "close-question":
-      return dialogue(s, c, now);
+      dialogue(s, c, now);
+      if (op === "ask" || op === "advance") {
+        const skill = s.dialogue!.at(-1)!.skill;
+        if (isDiscussion(skill)) s.discussionFocus = skill;
+        else if (c.unit !== undefined) focus(s, skill);
+        else delete s.discussionFocus;
+      }
+      return;
+    case "erase-subject":
+      return eraseSubject(s, c);
     case "focus":
       focus(s, id);
       return;
@@ -673,7 +684,8 @@ export function act(s: State, c: Input, now: string) {
       s.pin = id ? unit(id).id : "";
       return;
     case "postpone":
-      s.postponed.push({ id: unit(id).id, day: localDay(now, s.zone) });
+      if (!isDiscussion(id) || !s.dialogue?.some((t) => !t.imported && t.skill === id)) unit(id);
+      s.postponed.push({ id, day: localDay(now, s.zone) });
       return;
     case "resume": {
       const i = s.saved.findIndex((x) => x.id === id);
@@ -1037,6 +1049,7 @@ export function act(s: State, c: Input, now: string) {
       delete s.purgeEpoch;
       delete s.teach;
       delete s.dialogue;
+      delete s.discussionFocus;
       delete s.disclosures;
       delete s.lab;
       delete s.feedbackReviews;

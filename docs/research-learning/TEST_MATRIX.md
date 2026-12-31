@@ -74,3 +74,8 @@ The exact ZIP was also run with LH_SMOKE_ROOT pointing at the separate, unmodifi
 The [release manifest](release.json) identifies the local ZIP and its source. SHA-256 for the separately archived runner is `b2d5f0b4597d5b018886c33322cb4f083f6772c724c5f8ae16b406fe60cde9b7`. The ZIP root contains the manifest, browser script, CSS, server entry, README and license material. Local generated archives stay outside Git. There is no published release. Rebuilding a ZIP can change its timestamps and checksum.
 
 [Desktop](screenshots/lh-desktop.png) · [Light](screenshots/lh-light.png) · [Narrow](screenshots/lh-narrow.png) · [Learn](screenshots/lh-learn.png) · [Practice](screenshots/lh-practice.png) · [Build](screenshots/lh-build.png) · [Journal](screenshots/lh-journal.png) · [Scaling](screenshots/lh-scaling.png) · [Assess](screenshots/lh-exam.png) · [Progress](screenshots/lh-progress.png)
+
+## 0.4.0
+- Serial plugin tests passed 158, failed 0, skipped 1 optional Docker test. TypeScript and ESLint passed. A 256 MiB TypeScript process cap was insufficient, and the bounded 512 MiB rerun passed.
+- The synthetic Chrome study run passed grouped navigation, search, graph pan and zoom, focus and camera retention, assessment hiding and draft recovery before the desktop incident.
+- The file-only installer passed a disposable offline profile rehearsal including a simulated upgrade, backup and second-process read. The built plugin passed its isolated command and assessment-lock contract. Final native graphics and packaged Electron runs are unverified. See KNOWN_ISSUES.md.

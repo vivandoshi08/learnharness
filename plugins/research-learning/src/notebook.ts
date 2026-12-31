@@ -1,5 +1,6 @@
 import type { Snapshot } from "./backend.ts";
-import { graph } from "./graph.ts";
+import { graphNodes, graphState, type GraphState, type GraphNode } from "./graph.ts";
+import { concepts } from "./concepts.ts";
 import { renderProse } from "./math.ts";
 import { overview, renderAnswer } from "./overview.ts";
 
@@ -12,13 +13,16 @@ export type Notebook = {
   search: boolean;
   query: string;
   collapsed: Set<string>;
+  graph?: "notes" | "course";
+  cameras: { notes: GraphState; course: GraphState };
 };
 export const notebookState = (): Notebook => ({
   tab: "home",
   tabs: ["home"],
   search: false,
   query: "",
-  collapsed: new Set(),
+  collapsed: new Set(["Curriculum"]),
+  cameras: { notes: graphState(), course: graphState() },
 });
 
 const paths = {
@@ -90,8 +94,36 @@ export function notebook(
     ["graph", "Graph view"],
   ]);
   for (const u of v.map) titles.set(u.id, u.title);
-  const turns = new Map((v.dialogue ?? []).map((t) => [t.id, t]));
-  for (const t of turns.values()) titles.set(t.id, t.topic);
+  const notes = concepts(v.dialogue ?? []);
+  const index = new Map(notes.map((n) => [n.id, n]));
+  for (const n of notes) titles.set(n.id, n.concept);
+  const activeNote = notes.find((n) => n.turns.some((t) => t.skill === v.companion.active.id));
+  const subjects = new Map<string, typeof notes>();
+  for (const n of notes) {
+    const key = n.subject.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!subjects.has(key)) subjects.set(key, []);
+    subjects.get(key)!.push(n);
+  }
+  const courseNodes: GraphNode[] = v.map.map((u) => ({
+    id: u.id,
+    title: u.title,
+    links: u.prerequisites,
+    active: u.id === v.companion.active.id,
+  }));
+  const noteNodes: GraphNode[] = notes.map((n) => ({
+    id: n.id,
+    subject: n.subject,
+    title: n.concept,
+    links: n.links,
+    active: n.id === activeNote?.id,
+  }));
+  const relatedNotes = (key: string) =>
+    notes.filter((n) => n.id !== key && (n.links.includes(key) || index.get(key)?.links.includes(n.id)));
+  const unitNotes = (key: string) => notes.filter((n) => n.turns.some((t) => t.skill === key));
+  const matches = (values: (string | undefined)[], term: string) =>
+    values.some((s) => s?.toLowerCase().includes(term));
+  const turnMatches = (t: (typeof notes)[number]["turns"][number], term: string) =>
+    matches([t.topic, t.question, t.answer, t.note, t.gap, t.summary, t.notebook], term);
   state.tabs = state.tabs.filter((k) => titles.has(k));
   if (!state.tabs.includes(state.tab)) state.tab = "home";
   const label = (key: string) => titles.get(key) ?? "Overview";
@@ -106,15 +138,17 @@ export function notebook(
     if (shell.clientWidth < 1030) state.outline = undefined;
     panes();
   }
-  function select(key: string) {
+  function select(key: string, term = "") {
     state.tab = key;
     if (!state.tabs.includes(key)) state.tabs.push(key);
     hideDrawers();
-    draw();
+    draw(term);
     center.querySelector<HTMLElement>("[aria-current]")?.focus({ preventScroll: true });
   }
-  function link(parent: HTMLElement, key: string) {
-    const b = action(parent, label(key), () => select(key));
+  function link(parent: HTMLElement, key: string, term = "") {
+    const b = action(parent, label(key), () => select(key, term));
+    const note = index.get(key);
+    if (note) b.title = note.subject + " · " + note.concept;
     b.dataset.note = key;
     if (key === state.tab) b.setAttribute("aria-current", "page");
     return b;
@@ -127,7 +161,7 @@ export function notebook(
     if (shell.clientWidth < 1030) state.outline = undefined;
     panes();
     list();
-    if (search) tree.querySelector("input")?.focus();
+    if (search) tree.querySelector("input")?.select();
   }
   action(tools, "Files", () => files(false), "files", true);
   action(tools, "Search notes", () => files(true), "search", true);
@@ -160,41 +194,49 @@ export function notebook(
         const term = state.query.trim().toLowerCase();
         results.replaceChildren();
         for (const [id, name] of titles) {
-          const t = turns.get(id);
-          if ([name, t?.question, t?.answer, t?.note].some((s) => s?.toLowerCase().includes(term)))
-            link(results, id);
+          const n = index.get(id);
+          if (matches([name, n?.subject, n?.summary], term) || n?.turns.some((t) => turnMatches(t, term))) {
+            const b = link(results, id, term);
+            if (n) add(b, "span", "rl-subject", n.subject);
+          }
         }
         if (!results.childElementCount) add(results, "small", "", "No matching notes");
       };
       query.oninput(new Event("input"));
       return;
     }
-    function folder(title: string) {
+    function folder(title: string, key = title) {
       const toggle = action(
         tree,
         title,
         () => {
-          if (state.collapsed.has(title)) state.collapsed.delete(title);
-          else state.collapsed.add(title);
+          if (state.collapsed.has(key)) state.collapsed.delete(key);
+          else state.collapsed.add(key);
           update();
         },
         "down",
       );
       const group = add(tree, "div", "rl-group");
       function update() {
-        group.hidden = state.collapsed.has(title);
+        group.hidden = state.collapsed.has(key);
         toggle.setAttribute("aria-expanded", String(!group.hidden));
       }
       update();
       return group;
     }
     link(tree, "home");
-    const notes = folder("Study notes");
-    if (!turns.size) add(notes, "small", "", "Your T3 lessons appear here.");
-    for (const t of [...turns.values()].reverse()) {
-      const b = link(notes, t.id);
-      b.title = t.topic + " · " + new Date(t.at).toLocaleString();
-      b.setAttribute("aria-label", b.title);
+    if (!notes.length) add(tree, "small", "", "Your T3 lessons appear here.");
+    for (const [subject, entries] of subjects) {
+      const group = folder(entries[0]!.subject, "subject:" + subject);
+      const limit = 6;
+      for (const n of entries.slice(0, limit)) link(group, n.id);
+      if (entries.length > limit) {
+        const older = add(group, "details");
+        older.dataset.key = "more-" + subject;
+        add(older, "summary", "", String(entries.length - limit) + " earlier notes");
+        for (const n of entries.slice(limit)) link(older, n.id);
+        older.open = entries.slice(limit).some((n) => n.id === state.tab);
+      }
     }
     const curriculum = folder("Curriculum");
     for (const u of v.map) link(curriculum, u.id);
@@ -207,7 +249,7 @@ export function notebook(
   add(vault, "span", "", "Learner");
   action(vault, "Settings", () => go("Settings"), "settings", true);
 
-  function draw() {
+  function draw(term = "") {
     list();
     center.replaceChildren();
     outline.replaceChildren();
@@ -261,10 +303,10 @@ export function notebook(
     action(path, "Learner", () => select("home"));
     const id = state.tab;
     const unit = v.map.find((u) => u.id === id);
-    const turn = turns.get(id);
+    const note = index.get(id);
     add(path, "span", "", "/");
-    if (turn) {
-      link(path, turn.skill);
+    if (note) {
+      add(path, "span", "rl-leaf", note.subject);
       add(path, "span", "", "/");
     }
     add(path, "span", "rl-leaf", id === "home" ? "Current study" : label(id));
@@ -275,46 +317,67 @@ export function notebook(
     const article = add(paper, "article", "rl-note");
     const prose = (tag: "h1" | "h2" | "p", s: string) => renderProse(add(article, tag), s);
     if (id === "home") overview(article, v);
-    else if (turn) {
-      prose("h1", turn.topic);
-      add(
-        article,
-        "small",
-        "",
-        new Date(turn.at).toLocaleString() +
-          " · " +
-          (turn.imported ? "Imported" : "Discussion") +
-          " · Ungraded",
-      );
-      prose("h2", "Question");
-      prose("p", turn.question);
-      if (turn.notebook && !turn.imported) add(article, "small", "", "Editor · " + turn.notebook);
-      prose("h2", "My reasoning");
-      renderAnswer(article, turn.answer ?? "Open in T3");
-      if (turn.answer === "") add(article, "small", "", "Skipped");
-      if (turn.assisted || turn.feedbackAt || turn.confidence !== undefined)
-        add(
-          article,
-          "small",
-          "",
-          [
-            turn.assisted ? "With a hint" : "",
-            turn.feedbackAt ? "Feedback afterward" : "",
-            turn.confidence === undefined ? "" : "Confidence " + turn.confidence + "%",
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        );
-      if (turn.note) {
-        prose("h2", "Tutor notes");
-        prose("p", turn.note);
-      }
-      if (turn.gap) {
+    else if (note) {
+      const latest = note.turns.at(-1)!;
+      const date = (at: string) =>
+        new Date(at).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          timeZone: v.zone,
+        });
+      const eyebrow = add(article, "div", "rl-eyebrow");
+      add(eyebrow, "span", "", note.subject);
+      add(eyebrow, "time", "", date(latest.answeredAt ?? latest.at));
+      prose("h1", note.concept);
+      prose("p", note.summary);
+      const gaps = v.companion.gaps.filter((g) => note.turns.some((t) => t.id === g.id));
+      if (gaps.length) {
         prose("h2", "What to revisit");
-        prose("p", turn.gap);
+        for (const g of gaps) prose("p", g.gap);
       }
-      prose("h2", "Related unit");
-      link(article, turn.skill);
+      if (latest.answer === undefined && latest.question !== note.summary) {
+        prose("h2", "Open question");
+        prose("p", latest.question);
+      }
+      const relatives = relatedNotes(note.id);
+      const course = v.map.filter((u) => note.turns.some((t) => t.skill === u.id));
+      if (relatives.length || course.length) {
+        prose("h2", "Connections");
+        for (const ref of relatives) link(article, ref.id);
+        for (const u of course) link(article, u.id);
+      }
+      prose("h2", "Discussion");
+      add(article, "small", "", "Ungraded · Answers, feedback and earlier attempts");
+      for (const t of [...note.turns].reverse()) {
+        const entry = add(article, "details", "rl-exchange");
+        entry.dataset.key = "exchange-" + t.id;
+        entry.open = !!term && turnMatches(t, term);
+        const head = add(entry, "summary");
+        renderProse(head, t.topic);
+        add(head, "span", "", t.answer === undefined ? "Open" : date(t.answeredAt ?? t.at));
+        renderProse(add(entry, "p"), t.question);
+        if (t.notebook && !t.imported) add(entry, "small", "", "Editor · " + t.notebook);
+        if (t.answer) {
+          add(entry, "strong", "", "My reasoning");
+          renderAnswer(entry, t.answer);
+        }
+        const meta = [
+          t.imported ? "Imported" : "",
+          t.assisted ? "With a hint" : "",
+          t.feedbackAt ? "Feedback afterward" : "",
+          t.confidence === undefined ? "" : "Confidence " + t.confidence + "%",
+        ].filter(Boolean);
+        if (meta.length) add(entry, "small", "", meta.join(" · "));
+        if (t.note) {
+          add(entry, "strong", "", "Tutor notes");
+          renderProse(add(entry, "p"), t.note);
+        }
+        if (t.gap) {
+          add(entry, "strong", "", "Observation at the time");
+          renderProse(add(entry, "p"), t.gap);
+        }
+      }
     } else if (unit) {
       prose("h1", unit.title);
       prose("p", unit.objective);
@@ -335,8 +398,8 @@ export function notebook(
             " independent checks",
         );
       prose("h2", "Study notes");
-      const related = [...turns.values()].filter((t) => t.skill === id);
-      for (const t of related.reverse()) link(article, t.id);
+      const related = unitNotes(id);
+      for (const n of related) link(article, n.id);
       if (!related.length) add(article, "small", "", "No discussion yet.");
       const unlocks = v.map.filter((u) => u.prerequisites.includes(id));
       if (unlocks.length) {
@@ -344,9 +407,24 @@ export function notebook(
         for (const u of unlocks) link(article, u.id);
       }
     } else {
-      prose("h1", "Graph view");
-      prose("p", "Select a unit to read its notes and see which skills it builds on.");
-      graph(article, v, select);
+      article.classList.add("rl-graph-page");
+      const controls = add(article, "div", "rl-graph-tabs");
+      const mode = !notes.length ? "course" : (state.graph ?? "notes");
+      for (const [kind, title] of [
+        ["notes", "Study notes"],
+        ["course", "Curriculum"],
+      ] as const) {
+        const b = action(controls, title, () => {
+          state.graph = kind;
+          draw();
+          center.querySelector<HTMLElement>(".rl-graph")?.focus({ preventScroll: true });
+        });
+        b.setAttribute("aria-pressed", String(kind === mode));
+        b.disabled = kind === "notes" && !notes.length;
+      }
+      const stage = add(article, "div", "rl-stage");
+      graphNodes(stage, mode === "course" ? courseNodes : noteNodes, select, state.cameras[mode]);
+      add(article, "small", "", "Drag to pan or move a node · Scroll to zoom · Select to open");
     }
     const guide = add(outline, "div", "rl-tools");
     icon(guide, "outline");
@@ -363,7 +441,16 @@ export function notebook(
       true,
     );
     const jumps = add(outline, "div", "rl-jumps");
-    for (const h of article.querySelectorAll(id === "graph" ? "h1" : "h2")) {
+    if (id === "graph") {
+      add(
+        guide.querySelector("span")!,
+        "span",
+        "",
+        " · " + (notes.length && state.graph !== "course" ? "Notes" : "Units"),
+      );
+      for (const n of notes.length && state.graph !== "course" ? noteNodes : courseNodes) link(jumps, n.id);
+    }
+    for (const h of article.querySelectorAll("h2")) {
       action(jumps, h.textContent ?? "", () => {
         hideDrawers();
         paper.scrollTop =
@@ -373,23 +460,40 @@ export function notebook(
     }
     if (id !== "graph") {
       const local = add(outline, "div", "rl-links");
-      action(local, "Graph view", () => select("graph"), "graph");
-      graph(local, v, select);
-      const related = unit?.id ?? turn?.skill ?? v.companion.active.id;
+      const current = note ?? (unit ? undefined : activeNote);
+      const related = current?.id ?? unit?.id ?? v.companion.active.id;
+      const useNotes = !!current;
+      action(
+        local,
+        "Graph view",
+        () => {
+          state.graph = useNotes ? "notes" : "course";
+          select("graph");
+        },
+        "graph",
+      );
+      const nodes = useNotes ? noteNodes : courseNodes;
+      const here = nodes.find((n) => n.id === related);
+      if (here && (here.links.length || nodes.some((n) => n.links.includes(related)))) {
+        const nearby = nodes.filter(
+          (n) => n.id === related || n.links.includes(related) || here.links.includes(n.id),
+        );
+        const mini = add(local, "div", "rl-mini");
+        graphNodes(
+          mini,
+          nearby.map((n) => ({ ...n, active: n === here })),
+          select,
+          undefined,
+          true,
+        );
+      }
       add(local, "div", "rl-backlinks", "Linked mentions");
-      const refs = [...turns.values()].filter((t) => t.skill === related && t.id !== id).reverse();
-      for (const t of refs.slice(0, 5)) link(local, t.id);
-      if (!refs.length && id !== related) link(local, related);
+      const refs = useNotes ? relatedNotes(related) : unitNotes(related);
+      for (const ref of refs.slice(0, 5)) link(local, ref.id);
+      if (!refs.length && id !== related && titles.has(related)) link(local, related);
       else if (!refs.length) add(local, "small", "", "No linked discussions.");
     }
-    add(
-      status,
-      "span",
-      "",
-      id === "home"
-        ? "T3  ·  Local checkpoint " + v.revision
-        : "Read only  ·  " + article.innerText.split(/\s+/).length + " words",
-    ).setAttribute("role", "status");
+    add(status, "span", "", "T3  ·  Local checkpoint " + v.revision).setAttribute("role", "status");
     action(status, "Refresh from T3", () => refresh(), "sync", true);
     action(status, "Exercises", () => go("Today"));
   }

@@ -11,3 +11,6 @@ Dialogue owns atomic discussion and observation validation. Sync owns the revisi
 The graph contributor implemented SVG navigation and checked all eight units and seven edges. The lead integrated the notebook and tested it in the dedicated launcher. Independent review found the interrupted-editor and placement issues recorded in the verification matrix.
 
 Editor QA owns the eight temporary-file fixtures. The lead implemented the local-only adapter and file relay. Cross-provider reviews covered editor safety, observation semantics, live refresh and assessment privacy.
+
+## M10
+Lead owns concept projection, T3 handoff, launcher sync, Obsidian plugin and release. Subject owns discussion identity and recall. Notebook owns sidebar and graph interaction. Notes IO owns protected vault updates. Review against synthetic profiles before rollout.

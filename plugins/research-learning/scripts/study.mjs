@@ -2,6 +2,8 @@
 import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { checkNew, starterHash, fingerprint, prepare, readSource, openEditor } from "./editor.mjs";
+import { install } from "./obsidian-local.mjs";
+import { sync } from "./sync.mjs";
 import { acquire, instance, root, home } from "./profile.mjs";
 
 const plugin = "research-learning";
@@ -130,7 +132,8 @@ function summary(result, section) {
 }
 
 async function main() {
-  const text = process.stdin.isTTY ? "" : fs.readFileSync(0, "utf8").trim();
+  const installing = process.argv.includes("--install-vault");
+  const text = installing || process.stdin.isTTY ? "" : fs.readFileSync(0, "utf8").trim();
   const { section = "today", ...input } = text ? JSON.parse(text) : { op: "read" };
   if (typeof input.op !== "string") throw Error("Specify an operation.");
   if (input.op !== "read" && !Number.isSafeInteger(input.revision))
@@ -148,6 +151,14 @@ async function main() {
   const { editor } = input;
   delete input.editor;
 
+  const mode = process.argv.includes("--restore-vault")
+    ? "restore"
+    : process.argv.includes("--vault")
+      ? "on"
+      : process.argv.includes("--no-vault")
+        ? "off"
+        : undefined;
+  if (mode && input.op !== "read") throw Error("Change vault settings with a read.");
   const result = await withHost(async (call) => {
     if (!isEditor && input.sourceFile === undefined && editor === undefined) return call(input);
     const state = await call({ op: "read" });
@@ -225,6 +236,26 @@ async function main() {
     if (!pad.created)
       throw Error("Question saved but the notebook name was taken. Check the file before continuing.");
     out.editor = { ...pad, opened: editor.open !== false && openEditor(pad.path) };
+  }
+  if (result && typeof result.revision === "number" && ("view" in result || "task" in result)) {
+    try {
+      const report = sync(home, result, mode);
+      if (report && result.view && out) out.vault = report;
+      else if (mode && report) console.error("Vault setting saved. Active check remains private.");
+    } catch (error) {
+      if (mode) throw error;
+      // The journal mutation already succeeded. Never replay the answer on a sync failure.
+      console.error("Obsidian sync failed. The checkpoint is safe.", error.message);
+      if (result.view && out) out.vault = { error: "Sync failed. Retry with a read." };
+    }
+  }
+  if (installing) {
+    if (!result.view || !out?.vault?.enabled) throw Error("Finish the active check first.");
+    const { root } = install(home);
+    console.log("Private vault", root);
+    console.log("Learner Companion installed. Desktop launch is manual.");
+    if (out.vault.conflicts.length) console.warn("Protected edited files", out.vault.conflicts);
+    return;
   }
   process.stdout.write(JSON.stringify(out ?? null) + "\n");
 }

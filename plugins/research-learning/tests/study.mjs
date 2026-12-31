@@ -223,10 +223,12 @@ $$e_1=+3,\qquad e_2=-3$$`,
   assert.equal((await page.$$(".rl-results button")).length, 1);
   await page.click(".rl-results button");
   await page.waitForSelector(".rl-note .katex-display", { visible: true });
-  assert.equal((await page.$$(".rl-note .katex")).length, 4);
+  assert.equal((await page.$$(".rl-note details[open] .katex")).length, 4);
   assert.equal((await page.$$(".rl-tab")).length, 2);
   await page.click('.rl-tools [aria-label="Files"]');
   await page.click('.rl-tools [aria-label="Graph view"]');
+  assert.equal((await page.$$(".rl-note .rl-graph [data-concept]")).length, 3);
+  await page.click('.rl-graph-tabs [aria-label="Curriculum"]');
   assert.equal((await page.$$(".rl-note .rl-graph [data-unit]")).length, 8);
   await page.$eval('.rl-note [data-unit="attention"]', (e) => e.focus());
   await page.keyboard.press("Enter");
@@ -239,6 +241,7 @@ $$e_1=+3,\qquad e_2=-3$$`,
   await page.waitForSelector(".rl-files", { hidden: true });
   await page.click('.rl-tabs [aria-label="Toggle files"]');
   await page.waitForSelector(".rl-files", { visible: true });
+  await page.click('.rl-tree [aria-label="Curriculum"]');
   await page.click('.rl-files [data-note="attention"]');
   await page.waitForSelector(".rl-files", { hidden: true });
   await page.click('.rl-tab [data-note="home"]');
@@ -299,10 +302,98 @@ $$e_1=+3,\qquad e_2=-3$$`,
     revision,
   );
   assert.equal(await page.$eval(".rl-companion pre.rl-source", (el) => el.textContent), code);
-  await page.click('.rl-tree [data-note="' + id + '"]');
+  await page.click('.rl-tree [aria-label="Implement"]');
+  await page.click('.rl-note [data-key="exchange-' + id + '"] summary');
   assert.equal(await page.$eval(".rl-note pre", (el) => el.textContent), code);
   await page.click('.rl-tab [data-note="home"]');
   console.log("Editor · reusable starter, exact saved source, guarded relay, ungraded notebook");
+  const subject = "Economics";
+  const concept = "Elasticity";
+  const probe = send("ask", {
+    topic: "A price change",
+    subject,
+    concept,
+    links: [{ subject: "Machine Learning", concept: "Implement" }],
+    question: "How might this price change affect demand?",
+  });
+  await overview("Economics");
+  const firstTurn = probe.dialogue.at(-1).id;
+  const follow = send("advance", {
+    id: firstTurn,
+    answer: "I predict a proportional drop.",
+    summary: "A price change can affect demand.",
+    topic: "An alternative prediction",
+    question: "What would make your prediction fail?",
+  });
+  await overview("An alternative prediction");
+  assert.equal((await page.$$('.rl-tree [aria-label="Elasticity"]')).length, 1);
+  await page.click('.rl-tree [aria-label="Elasticity"]');
+  assert.equal((await page.$$(".rl-note details.rl-exchange")).length, 2);
+  assert.equal((await page.$$(".rl-note details[open]")).length, 0);
+  assert.equal(await page.$eval(".rl-note h1", (el) => el.innerText), concept);
+  await page.click('.rl-tools [aria-label="Search notes"]');
+  await page.type(".rl-tree input", "proportional drop");
+  assert.equal((await page.$$(".rl-results button")).length, 1);
+  await page.click(".rl-results button");
+  assert.ok(await page.$('.rl-note details[open][data-key="exchange-' + firstTurn + '"]'));
+  await page.click('.rl-tools [aria-label="Files"]');
+  await page.click('.rl-tools [aria-label="Graph view"]');
+  await page.click('.rl-graph-tabs [aria-label="Study notes"]');
+  const graph = ".rl-stage .rl-graph";
+  const selected = graph + ' [aria-label="Economics · Elasticity"]';
+  const transform = () => page.$eval(graph + " .rl-camera", (e) => e.getAttribute("transform"));
+  const before = await transform();
+  const r = await page.$eval(graph, (e) => {
+    const { x, y } = e.getBoundingClientRect();
+    return { x, y };
+  });
+  await page.mouse.move(r.x + 16, r.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(r.x + 72, r.y + 44, { steps: 4 });
+  await page.mouse.up();
+  const panned = await transform();
+  assert.notEqual(panned, before);
+  await page.mouse.wheel({ deltaY: -90 });
+  await page.waitForFunction(
+    (g, t) => document.querySelector(g + " .rl-camera").getAttribute("transform") !== t,
+    {},
+    graph,
+    panned,
+  );
+  await page.$eval(selected, (e) => e.focus());
+  const zoomed = await transform();
+  assert.notEqual(zoomed, panned);
+  assert.ok((await page.$$(graph + " line")).length > 0);
+  send("reply", { id: follow.dialogue.at(-1).id, answer: "A substitute becomes available." });
+  await page.waitForFunction(
+    (rev) => document.querySelector(".rl-status")?.innerText.includes("checkpoint " + rev),
+    {},
+    revision,
+  );
+  assert.equal(await transform(), zoomed);
+  assert.equal(await page.$eval(selected, (e) => e === document.activeElement), true);
+  await page.click('.rl-stage [aria-label="Fit graph"]');
+  assert.equal(await transform(), before);
+  const coords = await page.$eval(selected, (e) => {
+    const p = e.getScreenCTM();
+    return { x: p.e, y: p.f, transform: e.getAttribute("transform") };
+  });
+  await page.mouse.move(coords.x, coords.y);
+  await page.mouse.down();
+  await page.mouse.move(coords.x + 35, coords.y + 25, { steps: 4 });
+  await page.mouse.up();
+  assert.notEqual(await page.$eval(selected, (e) => e.getAttribute("transform")), coords.transform);
+  if (process.env.LH_SCREENSHOTS)
+    await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, "lh-notes-graph.png") });
+  await page.$eval(selected, (e) => e.focus());
+  await page.keyboard.press("Enter");
+  assert.equal(await page.$eval(".rl-note h1", (el) => el.innerText), concept);
+  if (process.env.LH_SCREENSHOTS)
+    await page.screenshot({ path: path.join(process.env.LH_SCREENSHOTS, "lh-concept.png") });
+  await page.click('.rl-tab [data-note="home"]');
+  console.log(
+    "Notebook · subject grouping, searchable attempts, graph pan, zoom, node drag, fit and T3 focus retention",
+  );
   const learn = send("learn");
   assert.equal(learn.task.stage, "placement");
   send("pause");
@@ -385,7 +476,7 @@ $$e_1=+3,\qquad e_2=-3$$`,
   await stop();
   assert.equal(client(read).task.id, secondExam.task.id);
   send("leave");
-  assert.equal(client({ ...read, section: "history" }).dialogue.length, 4);
+  assert.equal(client({ ...read, section: "history" }).dialogue.length, 6);
   console.log("T3 · all five modes, sealed checks, history restored after app shutdown");
 } finally {
   await browser?.close();

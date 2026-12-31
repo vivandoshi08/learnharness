@@ -569,9 +569,6 @@
 .rl .rl-links button:first-child {
   display: flex;
 }
-.rl-links .rl-graph {
-  margin-block: 12px 20px;
-}
 .rl-backlinks {
   margin: 12px 8px 6px;
   font-weight: 600;
@@ -649,4 +646,72 @@
   white-space:pre;
   tab-size:4;
   background:var(--rl-surface);
+}
+
+.rl .rl-tree [data-note^="concept:"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 5px;
+}
+.rl-subject {
+  display:block;
+  color:var(--rl-muted);
+  font-size:12px;
+}
+.rl .rl-note.rl-graph-page {
+  display:flex;
+  flex-direction:column;
+  max-width:none;
+  height:100%;
+  min-height:310px;
+  padding:0 10px;
+  text-align:center;
+  color:var(--rl-muted);
+}
+.rl .rl-graph-tabs {
+  display:flex;
+  justify-content:center;
+  gap:4px;
+  font:14px/1.5 var(--rl-ui);
+}
+.rl .rl-note .rl-graph-tabs button {
+  text-decoration:none;
+  color:inherit;
+  padding:4px 10px;
+}
+.rl .rl-note .rl-graph-tabs button[aria-pressed="true"] {
+  color:var(--rl-text);
+  background:var(--rl-hover);
+}
+.rl .rl-graph-tabs button:disabled {
+  cursor:default;
+  opacity:.45;
+}
+.rl-stage {
+  flex:1;
+  min-height:0;
+}
+.rl-mini {
+  height:156px;
+  margin-top:10px;
+}
+.rl .rl-note .rl-exchange {
+  padding:6px 0;
+  border-top:1px solid var(--rl-line);
+}
+.rl .rl-note .rl-exchange summary {
+  font:14px/1.55 var(--rl-ui);
+}
+.rl .rl-exchange strong {
+  color:var(--rl-muted);
+  font:600 14px/1.5 var(--rl-ui);
+}
+.rl .rl-tree details {
+  border:0;
+  padding:0;
+  margin:0;
+}
+.rl .rl-tree summary {
+  padding:4px 8px;
+  font-size:13px;
 }

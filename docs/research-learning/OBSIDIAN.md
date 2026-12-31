@@ -1,0 +1,26 @@
+# Learner Companion
+
+Study in T3. A saved exchange updates one local Markdown note per concept. The tutor records each takeaway, open issue and related concept explicitly. Open **Discussion history** to see the exchanges and write personal annotations under **My notes**. No general chat collection or automatic grading occurs.
+
+## Desktop access
+
+Use Obsidian's **Open folder as vault** with the Learner directory printed by the installer. In the macOS folder picker, press ⌘⇧G to paste the full path. The vault works in restricted mode with native Graph view, search, links and math. The installed plugin is optional. To opt in, review and enable **Learner Companion** under Community plugins in this vault. Open **Learner Companion → Open study map** from the command palette or use the network ribbon icon. **Open recommended note** follows the current T3 suggestion.
+
+Drag the graph background to pan, drag nodes to arrange them, scroll to zoom, and use Home to fit. Arrows explore, Shift with arrows pans and Enter opens the selected note. The companion map shows study concepts and their links. The native graph also includes personal notes. Revisit denotes an open observation, Due denotes discussion recall and Open denotes a pending prompt. Unit checks, levels and repair are broader course evidence. A discussion alone earns no level.
+
+## Installation and privacy
+
+After the [project setup](ARCHITECTURE.md), run from the root with the study server stopped for an upgrade.
+
+```sh
+npm --prefix plugins/research-learning run build
+npm --prefix plugins/research-learning run -s obsidian -- --upgrade
+```
+
+This installs files only and opts this dedicated profile into local sync. It never starts a desktop process, enables a community plugin or modifies another vault. The study client works offline. The optional app launcher watches for changes and obtains a public snapshot over its local connection. The vault is inside the ignored private profile. Avoid publishing it, moving it to a cloud folder or committing it. Store the entire stopped profile together with its ownership ledger for backups.
+
+- Notes contain local discussion including submitted code, questions, hints and answers. Imported turns, raw editor drafts, exam questions, grades on individual attempts and credentials are excluded. Never put secrets in answers.
+- Write outside the generated region. A changed region or deleted or moved file yields a conflict. Restore the original generated block from backup after copying your edits to My notes. A normal study read retries sync. Erasing a subject or profile while sync is enabled clears unchanged generated blocks on the next successful sync. Personal annotations, edited copies, note titles, history caches, editor files and backups remain. Manage these separately.
+- During an independent check the map hides. Previously exported files remain readable. Close study materials for closed-book work. The plugin cannot enforce closed-book conditions across apps.
+- Pause with `npm --prefix plugins/research-learning run -s study -- --no-vault </dev/null`. Existing Markdown remains. Enable with `--vault`. Only after intentionally restoring an older journal, use `--restore-vault` on a read to acknowledge the lower revision. Check for sync errors before resuming.
+- Desktop testing encountered runaway memory in a separate Obsidian graphics process on macOS. The cause within the desktop stack is unresolved. Do not repeat the automated desktop launch, rendering overrides or screenshot retries. Use `npm --prefix plugins/research-learning run test:obsidian` after building. The contract test uses synthetic data with no desktop application.

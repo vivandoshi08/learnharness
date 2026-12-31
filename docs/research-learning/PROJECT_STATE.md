@@ -1,4 +1,10 @@
-# M9 · T3-first notebook and editor verified
+# M10 · Private vault and study map
+
+**Status** Subject-aware notes, protected vault writes, course evidence separation and interactive maps implemented. File-only installation passed on a synthetic profile. Chrome notebook interactions, serial tests, lint, typecheck and bundled Obsidian command harness passed. Scope and limits are in [the matrix](TEST_MATRIX.md) and [Obsidian guide](OBSIDIAN.md).
+
+**Blocker and next actions** Native Obsidian automation triggered runaway GPU helper memory and the Mac was force-reset. No desktop test, auto-launch or automatic plugin enablement should run here. Continue T3 study via the offline client. Review [known issues](KNOWN_ISSUES.md) before any additional desktop work. Final native retest deferred. Live provider and optional Docker checks remain outstanding.
+
+## Previously verified M9 · T3-first notebook and editor verified
 
 **Latest verified source** [e2babedd](https://github.com/vivandoshi08/learnharness/commit/e2babedd754d5f00aadad00b0bff4b5b210f2ecb) on research-learning/integration. Documentation and screenshots follow the source commit. [Archive manifest](release.json), [tasks](TASKS.md) and [checks](TEST_MATRIX.md).
 

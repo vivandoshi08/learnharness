@@ -2,6 +2,7 @@ import type { State } from "./engine.ts";
 import type { Evidence } from "./contracts.ts";
 import type { plan } from "./planner.ts";
 import { reviewed } from "./evidence.ts";
+import { isDiscussion, normalizeLabel, type Turn } from "./dialogue.ts";
 
 type Schedule = ReturnType<typeof plan>;
 type Next = {
@@ -21,7 +22,11 @@ export function companion(s: State, now: string, schedule: Schedule, current: Ev
   const pending = latest && latest.answer === undefined ? latest : undefined;
   // The five-question opening diagnostic uses the plan's exact topic names.
   // Never infer placement from arbitrary lesson titles or counts.
-  const diagnostic = !latest?.imported && latest?.topic.match(/^Diagnostic ([1-5]) of 5$/);
+  const diagnostic =
+    latest &&
+    !latest.imported &&
+    !isDiscussion(latest.skill) &&
+    latest.topic.match(/^Diagnostic ([1-5]) of 5$/);
   const placing = diagnostic && (pending || Number(diagnostic[1]) < 5);
   const answers = (s.dialogue ?? []).filter((t) => !t.imported && t.answer);
   const resolved = new Set(answers.map((t) => t.resolves).filter(Boolean));
@@ -31,29 +36,55 @@ export function companion(s: State, now: string, schedule: Schedule, current: Ev
     .map((t) => ({ id: t.id, skill: t.skill, topic: t.topic, gap: t.gap! }));
   const allowed = (id: string) => !s.postponed.some((p) => p.id === id && p.day >= day);
   const checks = current.filter(reviewed);
-  const units = map.map(({ id }) => {
-    const replies = answers.filter((t) => t.skill === id);
+  // Keep course skills and ungraded discussions in separate namespaces. A
+  // discussion can have an open question before it has a single answer.
+  const titles = new Map(map.map((u) => [u.id, u.title]));
+  const grouped = new Map<string, Turn[]>();
+  const discussionHelp = new Map<string, string>();
+  for (const turn of s.dialogue ?? []) {
+    if (turn.imported && turn !== pending) continue;
+    if (isDiscussion(turn.skill)) {
+      titles.set(turn.skill, turn.subject + " · " + turn.concept);
+      // A hint followed by a skip still starts a new recall window.
+      if (!turn.imported && (turn.feedbackAt || turn.assisted))
+        discussionHelp.set(turn.skill, turn.feedbackAt ?? turn.answeredAt ?? turn.at);
+    }
+    if (turn.answer && !turn.imported) {
+      const replies = grouped.get(turn.skill) ?? [];
+      replies.push(turn);
+      grouped.set(turn.skill, replies);
+    }
+  }
+  const units = [...titles].map(([id, title]) => {
+    const replies = grouped.get(id) ?? [];
     const recent = replies.at(-1);
-    const graded = checks.filter((e) => e.skillId === id);
+    const custom = isDiscussion(id);
+    const graded = custom ? [] : checks.filter((e) => e.skillId === id);
     const checkedAt = graded
       .filter((e) => e.dimension !== "implement" && e.dimension !== "design")
       .map((e) => e.occurredAt)
       .sort()
       .at(-1);
     const last = recent?.answeredAt ?? recent?.at;
-    const help = (s.disclosures ?? [])
-      .filter((d) => d.skill === id)
-      .map((d) => d.at)
-      .sort()
-      .at(-1);
+    const help = custom
+      ? discussionHelp.get(id)
+      : (s.disclosures ?? [])
+          .filter((d) => d.skill === id)
+          .map((d) => d.at)
+          .sort()
+          .at(-1);
     const anchor = last && help && help > last ? help : last;
     // A conversation can prompt a delayed check. It never earns retention credit.
     const recallAt =
       !placing && !s.paused && allowed(id) && anchor && (!checkedAt || checkedAt < anchor)
         ? new Date(Date.parse(anchor) + 86_400_000).toISOString()
         : undefined;
+    const context = pending?.skill === id ? pending : recent;
     return {
       id,
+      title,
+      subject: context?.subject,
+      concept: context?.concept,
       topic: recent?.topic,
       last,
       recallAt,
@@ -64,7 +95,8 @@ export function companion(s: State, now: string, schedule: Schedule, current: Ev
       confidence: recent?.confidence,
     };
   });
-  const active = units.find((u) => u.id === (pending?.skill ?? s.focus))!;
+  const selected = s.discussionFocus && titles.has(s.discussionFocus) ? s.discussionFocus : s.focus;
+  const active = units.find((u) => u.id === (pending?.skill ?? selected))!;
   const recall = units
     .filter((u) => u.recallAt && u.recallAt <= now)
     .sort((a, b) => a.recallAt!.localeCompare(b.recallAt!));
@@ -91,7 +123,7 @@ export function companion(s: State, now: string, schedule: Schedule, current: Ev
             ? "Try the next step in your own words. A hint is already recorded for this question."
             : "Explain your prediction before testing it. A fresh example will check whether it transfers.",
       };
-    if (priority && (priority.id === s.pin || priority.review)) return priority;
+    if (!isDiscussion(active.id) && priority && (priority.id === s.pin || priority.review)) return priority;
     const gap = gaps.find((g) => allowed(g.skill) && g.skill === active.id);
     if (gap)
       return {
@@ -100,9 +132,33 @@ export function companion(s: State, now: string, schedule: Schedule, current: Ev
         turn: gap.id,
         reason: "Try a different example to check the open question about your reasoning.",
       };
-    if (recall.length)
+    // A general subject has no private question bank or automatic grader.
+    // Revisit it in conversation without redirecting the tutor to an ML exercise.
+    const due = recall.find((u) =>
+      isDiscussion(active.id)
+        ? isDiscussion(u.id) && normalizeLabel(u.subject!) === normalizeLabel(active.subject!)
+        : !isDiscussion(u.id),
+    );
+    if (due && isDiscussion(due.id))
       return {
-        id: recall[0]!.id,
+        id: due.id,
+        op: "probe",
+        turn: grouped.get(due.id)!.at(-1)!.id,
+        reason: "Recall the idea on a fresh example without hints. This discussion is ungraded.",
+      };
+    if (isDiscussion(active.id)) {
+      const prior = grouped.get(active.id)?.at(-1);
+      if (!prior || !allowed(active.id)) return null;
+      return {
+        id: active.id,
+        op: "probe",
+        turn: prior.id,
+        reason: "Apply the idea to a new example in your own words. This discussion is ungraded.",
+      };
+    }
+    if (due)
+      return {
+        id: due.id,
         op: "review",
         reason: "It’s been at least a day since discussion. Try a fresh problem without hints.",
       };

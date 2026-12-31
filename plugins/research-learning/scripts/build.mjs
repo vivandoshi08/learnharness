@@ -32,6 +32,7 @@ const allowed = new Set([
   "src/live.ts",
   "src/overview.ts",
   "src/graph.ts",
+  "src/concepts.ts",
   "src/notebook.ts",
   "src/math.ts",
   "../../node_modules/katex/dist/katex.mjs",

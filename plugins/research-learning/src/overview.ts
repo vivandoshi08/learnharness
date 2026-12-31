@@ -48,7 +48,8 @@ export function renderAnswer(parent: HTMLElement, answer = "") {
 export function overview(parent: HTMLElement, v: View) {
   const panel = item(parent, "div", "", "rl-companion");
   const { active, next, topic, gaps, pending, units, recallDue } = v.companion;
-  const title = (id: string) => v.map.find((m) => m.id === id)?.title ?? id;
+  const course = v.map.some((u) => u.id === active.id);
+  const title = (id: string) => units.find((m) => m.id === id)?.title ?? "Discussion";
   const date = (at: string) =>
     new Date(at).toLocaleDateString(undefined, {
       timeZone: v.zone,
@@ -69,7 +70,7 @@ export function overview(parent: HTMLElement, v: View) {
     if (turn.notebook && !turn.imported)
       item(question, "small", "Editor · " + turn.notebook + " · Save, then say “check my work” in T3.");
   }
-  if (v.goal || v.milestone) item(panel, "p", v.milestone || v.goal);
+  if (course && (v.goal || v.milestone)) item(panel, "p", v.milestone || v.goal);
   const prompt = item(panel, "div", "", "rl-next");
   if (next) {
     item(
@@ -131,10 +132,12 @@ export function overview(parent: HTMLElement, v: View) {
   item(
     main,
     "small",
-    (active.checks
-      ? count(active.checks, "graded attempt") + " in this unit."
-      : "No graded attempts in this unit yet.") +
-      " Discussion guides practice. Only independent checks establish mastery.",
+    course
+      ? (active.checks
+          ? count(active.checks, "graded attempt") + " in this unit."
+          : "No graded attempts in this unit yet.") +
+          " Discussion guides practice. Only independent checks establish mastery."
+      : "Discussion only. Tutor observations and recall prompts are ungraded.",
   );
 
   item(rail, "h2", "What to revisit");
@@ -198,8 +201,16 @@ export function overview(parent: HTMLElement, v: View) {
   }
 
   item(main, "h2", "Skill map");
-  item(main, "small", "Open a unit for prerequisites, help used and evidence.");
-  const map = item(main, "div", "", "rl-map");
+  if (!course) {
+    for (const u of units.filter((u) => u.subject === active.subject && u.concept)) {
+      const box = expand(main, "discussion-" + u.id, u.concept!, u.replies ? "Discussed" : "Question open");
+      item(box, "p", count(u.replies, "answer") + " · " + u.prompted + " with hints");
+      if (u.topic) item(box, "small", u.topic);
+    }
+  }
+  const curriculum = course ? main : expand(main, "course", "Machine learning curriculum");
+  item(curriculum, "small", "Open a unit for prerequisites, help used and evidence.");
+  const map = item(curriculum, "div", "", "rl-map");
   for (const u of v.map) {
     const activity = units.find((x) => x.id === u.id)!;
     const status = u.states.some((d) => d.repair)

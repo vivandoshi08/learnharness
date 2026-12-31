@@ -1,0 +1,124 @@
+.learner-map {
+  --rl-muted: var(--text-muted);
+  --rl-text: var(--text-normal);
+  --rl-purple: var(--text-accent);
+  --rl-paper: var(--background-primary);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 54px) !important;
+  overflow: auto;
+  container-type: inline-size;
+}
+.learner-head,
+.learner-key,
+.learner-next,
+.learner-map .learner-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.learner-head {
+  justify-content: space-between;
+  margin-bottom: 1.1em;
+}
+.learner-head h2 {
+  margin: 0;
+  font-family: var(--font-text);
+  letter-spacing: -0.035em;
+}
+.learner-head select {
+  max-width: 100%;
+}
+.learner-next {
+  border-left: 2px solid var(--interactive-accent);
+  padding: 4px 16px;
+  gap: 4px 10px;
+  line-height: 1.5;
+}
+.learner-next p {
+  width: 100%;
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  color: var(--text-muted);
+}
+.learner-next button {
+  padding: 0;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+}
+.learner-map button:hover {
+  cursor: pointer;
+  color: var(--text-accent);
+}
+.learner-plot {
+  height: clamp(280px, 43vh, 570px);
+  margin: 1em 0 0;
+}
+.learner-plot svg.rl-graph {
+  max-width: none;
+  max-height: none;
+}
+.learner-plot g[role="button"]:focus-visible {
+  outline: 1px solid var(--text-accent);
+}
+.learner-key {
+  justify-content: center;
+  gap: 8px 20px;
+  margin: 0 0 24px;
+}
+.learner-key span,
+.learner-map small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+}
+.learner-key span:before,
+.learner-row span:last-child:before {
+  display: inline-block;
+  content: "";
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--tone);
+  margin-right: 0.5em;
+}
+.learner-map .learner-row {
+  border-radius: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-medium);
+  height: auto;
+  width: 100%;
+  padding: 13px 6px;
+  text-align: left;
+  justify-content: space-between;
+  white-space: normal;
+  background: none;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.learner-map .learner-row:hover {
+  background: var(--background-modifier-hover);
+}
+.learner-row span:last-child {
+  text-align: right;
+}
+.learner-row small {
+  display: block;
+  margin-top: 3px;
+}
+@container (max-width:480px) {
+  .learner-row span:last-child {
+    text-align: left;
+  }
+  .learner-map .learner-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

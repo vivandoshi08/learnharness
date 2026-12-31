@@ -43,3 +43,7 @@ Branch `research-learning/integration`. Code freeze `e2babedd`. See [verificatio
 |T7|Sync, QA|T6|VERIFIED|Live change delivery, exam privacy, responsive and classic exercise paths|tests/live.test.ts and packaged Chrome and Electron smoke|
 |T8|Lead, graph|T6–7|VERIFIED|Obsidian-style notebook, searchable study notes, tabbed reading, LaTeX, outline, linked units and keyboard graph|Synthetic Chrome notebook journey|
 |T9|Lead, file QA|T5|VERIFIED|Prompt a private editor, recover saved work without overwriting, preserve indentation, deny all file operations during a check|tests/editor.test.ts and tests/study.mjs|
+|T10|Subject|T5|VERIFIED|Separate custom discussion, concept recall and graded units|tests/subject.test.ts|
+|T11|Notebook|T8|VERIFIED|Group notes, pan, zoom and keep the camera through refresh|tests/study.mjs synthetic Chrome run|
+|T12|Notes IO, lead|T10|VERIFIED|Opt-in local sync, safe annotations, conflicts, erasure, offline backup and upgrade|tests/notes-io.test.ts, tests/vault.test.ts and CLI rehearsal|
+|T13|Lead|T11–12|IN_REVIEW|Installable desktop map, next-note and check lock|tests/obsidian.mjs passed. Final desktop retest blocked by graphics incident|

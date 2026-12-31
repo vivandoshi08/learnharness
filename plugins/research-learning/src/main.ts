@@ -212,6 +212,7 @@ function mount(
           [...body.querySelectorAll("details[open]")].map((d) => d.getAttribute("data-key")),
         );
         const focused = document.activeElement;
+        const graphNode = body.contains(focused) ? focused?.getAttribute("data-node") : undefined;
         const key = focused?.closest("details")?.getAttribute("data-key");
         const label = body.contains(focused) && focused?.tagName === "BUTTON" ? focused.textContent : null;
         notice.replaceChildren();
@@ -222,6 +223,10 @@ function mount(
           if (key === box.getAttribute("data-key"))
             box.querySelector("summary")?.focus({ preventScroll: true });
         }
+        if (graphNode)
+          [...body.querySelectorAll<SVGGElement>("[data-node]")]
+            .find((g) => g.dataset.node === graphNode)
+            ?.focus({ preventScroll: true });
         if (label)
           [...body.querySelectorAll("button")]
             .find((b) => b.textContent === label)
