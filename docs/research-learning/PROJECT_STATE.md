@@ -1,5 +1,7 @@
 # M10 · Private vault and study map
 
+**Latest verified source** [69a54ef0](https://github.com/vivandoshi08/learnharness/commit/69a54ef0d1c64a1450040f853448b9f52d743ffe) for the bounded checks in [TEST_MATRIX](TEST_MATRIX.md). Local 0.4.0 file-only installation and backup completed. The journal remained byte-identical during installation. Desktop activation is off. No active build workers.
+
 **Status** Subject-aware notes, protected vault writes, course evidence separation and interactive maps implemented. File-only installation passed on a synthetic profile. Chrome notebook interactions, serial tests, lint, typecheck and bundled Obsidian command harness passed. Scope and limits are in [the matrix](TEST_MATRIX.md) and [Obsidian guide](OBSIDIAN.md).
 
 **Blocker and next actions** Native Obsidian automation triggered runaway GPU helper memory and the Mac was force-reset. No desktop test, auto-launch or automatic plugin enablement should run here. Continue T3 study via the offline client. Review [known issues](KNOWN_ISSUES.md) before any additional desktop work. Final native retest deferred. Live provider and optional Docker checks remain outstanding.
