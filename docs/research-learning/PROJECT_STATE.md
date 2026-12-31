@@ -1,6 +1,10 @@
 # M10.1 · Study map reliability
 
-**In verification** Hardened interrupted sync, pause, collision handling, stale controls, refresh and graph layout. Initial tests passed in memory without a native desktop launch. Current work is serial regression testing, release packaging and file-only upgrade. Native graphics remain unverified. See the previous baseline below.
+**Verified source** [ca14f9c2](https://github.com/vivandoshi08/learnharness/commit/ca14f9c2c7458a276cd6209a488d4984c5a82b0b) for the bounded checks. [Package checksums](release.json) cover the LearnHarness plugin and Learner Companion 0.4.1.
+
+**Status** T14–15 verified. The optional plugin is installed and disabled. The previous profile was backed up and the journal was byte-identical across the file-only upgrade. No active build workers. Serial tests passed 161 with one Docker skip, plus the bundled in-memory view and simulated watcher tests. Typecheck and lint passed. A disposable 0.4.0 upgrade with subsequent T3 writes and a fresh offline read passed. Independent review found no blocker in the four sync and navigation fixes.
+
+**Remaining checks** The final native graphics retest remains deferred following the earlier incident. Do not automate it here. Open items are the live Docker and provider checks and independent desktop validation in a suitable environment. Continue studying through T3. If a stale lock briefly hides the map, a study read refreshes the index. See [test matrix](TEST_MATRIX.md) and [vault guide](OBSIDIAN.md).
 
 # M10 · Private vault and study map
 

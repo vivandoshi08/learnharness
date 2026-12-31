@@ -1,7 +1,11 @@
 {
-  "file": "research-learning-0.4.0.zip",
-  "sha256": "ab919035e052230183e6bce8144412ef6fd3938af5db6302c00d64258152af0b",
-  "source": "https://github.com/vivandoshi08/learnharness/tree/69a54ef0d1c64a1450040f853448b9f52d743ffe",
+  "file": "research-learning-0.4.1.zip",
+  "sha256": "6d0013933ae63a29049c7c4f4540f75af9090ef9997b2a33ef58782d7d155de0",
+  "obsidian": {
+    "file": "learner-companion-0.4.1.zip",
+    "sha256": "0fe165e3ef9796eaff38d95548e7f846db62b7fdf55570d2642b75515d6ee564"
+  },
+  "source": "https://github.com/vivandoshi08/learnharness/tree/ca14f9c2c7458a276cd6209a488d4984c5a82b0b",
   "upstream": "1527464a41b02849b9eb230b3bb77ac984f15342",
   "apiVersion": 1,
   "node": "v26.9.0"
