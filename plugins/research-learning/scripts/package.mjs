@@ -15,19 +15,27 @@ if (fs.existsSync(path.resolve(dir, "../../..", ".git"))) {
 const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json")));
 assert.equal(manifest.id, "research-learning");
 assert.equal(manifest.apiVersion, 1);
+function archive(folder, info, files) {
+  assert.match(info.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(files.every((f) => fs.lstatSync(path.join(folder, f)).isFile()));
+  const name = info.id + "-" + info.version + ".zip";
+  const outfile = path.resolve(dir, "..", name);
+  const bytes = execFileSync("zip", ["-Xq", "-", ...files], { cwd: folder, maxBuffer: 5_000_000 });
+  fs.writeFileSync(outfile, bytes);
+  assert.deepEqual(execFileSync("unzip", ["-Z1", outfile], { encoding: "utf8" }).trim().split("\n"), files);
+  return { file: name, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+const folder = path.resolve(dir, "../obsidian/dist");
+const companion = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json")));
+assert.equal(companion.id, "learner-companion");
+assert.equal(companion.version, manifest.version);
 const files = fs.readdirSync(dir).sort();
 for (const f of [manifest.main, manifest.backend, manifest.styles, "LICENSE", "README.md"])
   assert.ok(files.includes(f));
-assert.ok(files.every((f) => fs.lstatSync(path.join(dir, f)).isFile()));
-const outfile = path.resolve(dir, "..", manifest.id + "-" + manifest.version + ".zip");
-const bytes = execFileSync("zip", ["-Xq", "-", ...files], { cwd: dir, maxBuffer: 5_000_000 });
-fs.writeFileSync(outfile, bytes);
-assert.deepEqual(execFileSync("unzip", ["-Z1", outfile], { encoding: "utf8" }).trim().split("\n"), files);
-const sha256 = createHash("sha256").update(bytes).digest("hex");
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const report = {
-  file: path.basename(outfile),
-  sha256,
+  ...archive(dir, manifest, files),
+  obsidian: archive(folder, companion, ["manifest.json", "main.js", "styles.css", "LICENSE"]),
   source: "https://github.com/vivandoshi08/learnharness/tree/" + commit,
   upstream: "1527464a41b02849b9eb230b3bb77ac984f15342",
   apiVersion: 1,

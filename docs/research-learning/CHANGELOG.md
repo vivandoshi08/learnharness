@@ -26,3 +26,6 @@ KaTeX renders delimited mathematics with the host fonts. Prose editors show loca
 
 ## 0.4.0
 Subject-aware discussions, concept-level notebook, interactive graphs, local vault sync and optional Learner Companion plugin. See [installation and limits](OBSIDIAN.md).
+
+## 0.4.1
+Check the latest vault index on each map action. Prevent a delayed save from reactivating a paused vault. Preserve user-owned files during conflict and recovery. Distinguish same-named concepts by subject. Ship separate version-matched host and Obsidian archives.

@@ -27,5 +27,6 @@ process.argv = [
   "-p",
   String(port),
 ];
-follow(home, port, nonce);
+const stopFollowing = follow(home, port, nonce);
+process.once("exit", stopFollowing);
 await import(process.argv[1]);

@@ -24,3 +24,11 @@ This installs files only and opts this dedicated profile into local sync. It nev
 - During an independent check the map hides. Previously exported files remain readable. Close study materials for closed-book work. The plugin cannot enforce closed-book conditions across apps.
 - Pause with `npm --prefix plugins/research-learning run -s study -- --no-vault </dev/null`. Existing Markdown remains. Enable with `--vault`. Only after intentionally restoring an older journal, use `--restore-vault` on a read to acknowledge the lower revision. Check for sync errors before resuming.
 - Desktop testing encountered runaway memory in a separate Obsidian graphics process on macOS. The cause within the desktop stack is unresolved. Do not repeat the automated desktop launch, rendering overrides or screenshot retries. Use `npm --prefix plugins/research-learning run test:obsidian` after building. The contract test uses synthetic data with no desktop application.
+
+## Updates and conflicts
+
+The map refreshes when opened and checks the current index again before opening a note. Changes that leave visible study data unchanged keep the same graph and controls. The same concept title can appear under different subjects. The map labels both when they overlap.
+
+If an existing file has the same name as a new note, Learner preserves that file and omits it from links and recommendations. Ask T3 to check sync conflicts. For a new name collision, move your unrelated file to another name before the next sync. For a previously synced note that you moved, restore it to its original path. Never overwrite a changed personal file to resolve a conflict.
+
+For maintainers, `npm --prefix plugins/research-learning run package` on a clean checkout builds separate LearnHarness and Learner Companion ZIPs with hashes in the local release manifest. The Obsidian archive contains the plugin files and license only. No vault, profile, editor or account configuration is included. The linked vault still needs a study client to publish updates.

@@ -24,6 +24,12 @@ To add to an existing installation instead, use Settings → Community plugins. 
 
 In this project’s T3 chat say **“Continue my math-to-transformers lesson”**. Study there with your preferred tutor. Overview is a companion to that conversation. Read past questions and answers under Study notes. Search notes, switch tabs or follow a link in Graph view without changing your current lesson. Collapse the native sidebar for more reading space. Expand a skill to see independent checks, inspect a tutor observation to see the answer behind it, or check the review queue. The plugin does not read arbitrary chat history. See [the study guide](../../docs/research-learning/T3.md).
 
+### Study notes and Obsidian
+
+In T3 you can study any subject. Use one durable concept name for follow-up questions. The notebook groups attempts under that concept and connects related concepts across subjects. Only authored units have graded checks.
+
+For local Markdown sync, run `npm --prefix plugins/research-learning run obsidian` from this fork after building. This writes a private vault and installs an optional, disabled plugin. The installer never starts Obsidian. The [vault guide](../../docs/research-learning/OBSIDIAN.md) covers controls, recovery, and the native desktop testing limitation. Use the in-memory `test:obsidian` command for verification.
+
 ### Optional self-study in the app
 
 1. Open Exercises. Choose Loss and optimization on Today. Set 15 minutes. Continue through the three placement prompts without looking up the answers. Write a prediction and confidence if useful.

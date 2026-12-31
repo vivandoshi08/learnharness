@@ -35,12 +35,18 @@ function position(nodes: GraphNode[], positions: Map<string, Point>) {
   const known = new Set(nodes.map((n) => n.id));
   for (const id of positions.keys()) if (!known.has(id)) positions.delete(id);
   const fresh = nodes.filter((n) => !positions.has(n.id));
+  const occupied = new Set([...positions.values()].map((p) => p.x + "," + p.y));
+  let i = positions.size;
   for (const node of fresh) {
-    const i = positions.size;
-    positions.set(node.id, {
-      x: 120 * Math.sqrt(i) * Math.cos(i * 2.4),
-      y: 70 * Math.sqrt(i) * Math.sin(i * 2.4),
-    });
+    let point;
+    do {
+      point = {
+        x: 120 * Math.sqrt(i) * Math.cos(i * 2.4),
+        y: 70 * Math.sqrt(i) * Math.sin(i * 2.4),
+      };
+      i++;
+    } while (occupied.has(point.x + "," + point.y));
+    positions.set(node.id, point);
   }
   if (nodes.length > 150) return;
   for (let k = 0; k < 42; k++) {
@@ -166,14 +172,19 @@ export function graphNodes(
       links.push({ a: id, b: ref, line });
     }
   }
+  const incident = new Map<string, typeof links>();
+  for (const edge of links) {
+    for (const id of [edge.a, edge.b]) {
+      if (!incident.has(id)) incident.set(id, []);
+      incident.get(id)!.push(edge);
+    }
+  }
   function place(id?: string) {
-    for (const [key, g] of groups) {
-      if (id && key !== id) continue;
+    for (const [key, g] of id ? [[id, groups.get(id)!] as const] : groups) {
       const { x, y } = positions.get(key)!;
       g.setAttribute("transform", `translate(${x} ${y})`);
     }
-    for (const { a, b, line } of links) {
-      if (id && id !== a && id !== b) continue;
+    for (const { a, b, line } of id ? (incident.get(id) ?? []) : links) {
       const p = positions.get(a)!,
         q = positions.get(b)!;
       line.setAttribute("x1", String(p.x));
@@ -294,6 +305,8 @@ export function graphNodes(
     event.stopPropagation();
   };
 
+  const labels = new Map<string, number>();
+  for (const node of nodes) labels.set(node.title, (labels.get(node.title) ?? 0) + 1);
   for (const node of nodes) {
     const { id, title, subject, active } = node;
     const description = subject ? subject + " · " + title : title;
@@ -325,6 +338,11 @@ export function graphNodes(
       text.style.cssText = "font:15px system-ui,sans-serif";
       text.textContent = title.length > 24 ? title.slice(0, 23) + "…" : title;
       if (active) text.style.fontWeight = "600";
+      if (subject && labels.get(title)! > 1) {
+        const context = draw(group, "text", { y: 45, "text-anchor": "middle", fill: muted });
+        context.style.cssText = "font:12px system-ui,sans-serif";
+        context.textContent = subject.length > 26 ? subject.slice(0, 25) + "…" : subject;
+      }
     }
     group.onmouseenter = group.onfocus = () => highlight(id);
     group.onmouseleave = group.onblur = () => highlight();

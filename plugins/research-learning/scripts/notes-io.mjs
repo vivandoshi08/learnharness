@@ -124,6 +124,9 @@ function sync(root, notes, index, ledger, options) {
   )
     throw Error("A newer checkpoint already owns this vault. Refresh before syncing.");
   state.revision = index.locked ? Math.max(state.revision ?? 0, index.revision ?? 0) : index.revision;
+  // Record ownership before the first partial publication, so erasure
+  // immediately after an interrupted sync can still scrub its generated text.
+  if (!index.locked && options.generation !== undefined) state.generation ??= options.generation;
   const files = state.files;
   const indexDir = path.join(root, ".learner");
   directory(indexDir);
@@ -147,12 +150,26 @@ function sync(root, notes, index, ledger, options) {
     const [folder, base] = name.split("/");
     return knownPaths.get(name.toLowerCase()) ?? (folders.get(folder.toLowerCase()) ?? folder) + "/" + base;
   }
+  // Only change generated related-notes lines, never quoted learner code.
+  function mapLinks(body, target) {
+    return body
+      .split("\n")
+      .map((line) =>
+        line.startsWith("[[")
+          ? line.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, name, label) => {
+              const dest = target(name + ".md");
+              return dest ? "[[" + dest.slice(0, -3) + "|" + label + "]]" : label;
+            })
+          : line,
+      )
+      .join("\n");
+  }
   const renames = new Map(notes.map((n) => [n.path, canonical(n.path)]).filter(([a, b]) => a !== b));
   if (renames.size) {
     const rename = (p) => renames.get(p) ?? p;
     notes = notes.map((n) => ({
       path: rename(n.path),
-      body: n.body.replace(/\[\[([^|\]]+)\|/g, (_, p) => "[[" + rename(p + ".md").slice(0, -3) + "|"),
+      body: mapLinks(n.body, rename),
     }));
     index = structuredClone(index);
     for (const e of index.entries ?? []) {
@@ -175,13 +192,32 @@ function sync(root, notes, index, ledger, options) {
     staged.push(entry);
     if (prior.text !== full) changes.push({ name, initial: prior.initial, full });
   }
+  const owned = [];
   for (const { path: name, body } of notes) {
     const file = path.join(root, name);
     directory(path.dirname(file));
     const prior = read(file);
     const next = update(prior.text, body, files[name]);
     if (!next) conflicts.push(name);
-    else stage(name, prior, next.full, next.generated);
+    else owned.push({ name, prior, next, body });
+  }
+  const unavailable = new Set(conflicts);
+  if (unavailable.size && index.entries) {
+    index = structuredClone(index);
+    index.entries = index.entries.filter((e) => !unavailable.has(e.path));
+    for (const entry of index.entries) entry.links = entry.links.filter((p) => !unavailable.has(p));
+    if (unavailable.has(index.recommendation?.path)) delete index.recommendation.path;
+    index.conflicts = unavailable.size;
+  }
+  for (const { name, prior, next, body } of owned) {
+    const rendered = unavailable.size
+      ? update(
+          prior.text,
+          mapLinks(body, (p) => (unavailable.has(p) ? null : p)),
+          files[name],
+        )
+      : next;
+    stage(name, prior, rendered.full, rendered.generated);
   }
   // Only remove generated content on a confirmed journal erasure. Never
   // delete a note or touch text the learner owns, even when the note is empty.
@@ -221,10 +257,7 @@ function sync(root, notes, index, ledger, options) {
   return { written: changes.filter((c) => c.name !== manifest).length, conflicts, stale };
 }
 
-export function writeVault(root, notes, index, options = {}) {
-  const home = path.dirname(root);
-  if (!path.isAbsolute(root) || path.resolve(root) !== root || root === home || !stat(home)?.isDirectory())
-    throw Error("Expected an absolute vault path in a private study profile.");
+function validateRequest(notes, index) {
   if (
     !index ||
     typeof index !== "object" ||
@@ -234,6 +267,19 @@ export function writeVault(root, notes, index, options = {}) {
   )
     throw Error("Invalid vault index.");
   validate(notes);
+}
+
+export function writeVault(root, notes, index, options = {}) {
+  validateRequest(notes, index);
+  return withVaultLock(root, (write) => write(notes, index, options));
+}
+
+// Settings and publication share the same critical section. In particular,
+// an earlier watcher result must never reactivate a paused profile.
+export function withVaultLock(root, action) {
+  const home = path.dirname(root);
+  if (!path.isAbsolute(root) || path.resolve(root) !== root || root === home || !stat(home)?.isDirectory())
+    throw Error("Expected an absolute vault path in a private study profile.");
   directory(root);
   const owner = path.join(home, "vault-" + hash(path.basename(root)));
   const file = owner + ".sqlite";
@@ -251,14 +297,17 @@ export function writeVault(root, notes, index, options = {}) {
   const lock = new DatabaseSync(file);
   try {
     lock.exec("PRAGMA busy_timeout=3000; BEGIN IMMEDIATE");
-    const folder = path.join(root, ".learner");
-    directory(folder);
-    const guard = path.join(folder, "paused");
-    // Publish a separate lock even if the learner has edited the index.
-    if (index.locked && !stat(guard)) fs.writeFileSync(guard, "", { flag: "wx", mode: 0o600 });
-    const report = sync(root, notes, index, owner + ".json", options);
-    if (!index.locked && stat(guard)?.isFile() && stat(guard).size === 0n) fs.unlinkSync(guard);
-    return report;
+    return action((notes, index, options = {}) => {
+      validateRequest(notes, index);
+      const folder = path.join(root, ".learner");
+      directory(folder);
+      const guard = path.join(folder, "paused");
+      // Publish a separate lock even if the learner has edited the index.
+      if (index.locked && !stat(guard)) fs.writeFileSync(guard, "", { flag: "wx", mode: 0o600 });
+      const report = sync(root, notes, index, owner + ".json", options);
+      if (!index.locked && stat(guard)?.isFile() && stat(guard).size === 0n) fs.unlinkSync(guard);
+      return report;
+    });
   } finally {
     lock.close();
   }

@@ -24,6 +24,7 @@ type Index = {
   revision: number;
   locked: boolean;
   disabled?: boolean;
+  conflicts?: number;
   entries: Entry[];
   recommendation?: { op: string; title: string; path?: string; reason: string };
 };
@@ -84,6 +85,7 @@ export default class Companion extends Plugin {
         leaf = w.getLeaf("tab");
         await leaf.setViewState({ type: viewType, active: true });
       }
+      if (leaf.view instanceof MapView) await leaf.view.refresh();
       await w.revealLeaf(leaf);
     };
     this.addRibbonIcon("network", "Explore Learner", open);
@@ -92,29 +94,55 @@ export default class Companion extends Plugin {
       id: "open-next",
       name: "Open recommended note",
       callback: async () => {
-        try {
-          const index = parse(await readMap(this.app));
-          const e = index.entries.find((e) => e.path === index.recommendation?.path);
-          if (e) return await openNote(this.app.workspace.getLeaf("tab"), e);
-        } catch {
-          /* Map shows sync recovery. */
-        }
+        if (await openNote(this.app)) return;
         await open();
       },
     });
   }
 }
-async function openNote(leaf: WorkspaceLeaf, e: Entry) {
-  const note = leaf.view.app.vault.getAbstractFileByPath(e.path);
-  if (note instanceof TFile && note.extension === "md") await leaf.openFile(note);
-  else new Notice("Note unavailable. Check for a moved file or a sync conflict.");
+// Always authorize navigation from a fresh index, even for an already drawn
+// node, a hidden tab or a callback left over from before an assessment.
+async function openNote(app: Plugin["app"], target?: string) {
+  try {
+    const index = parse(await readMap(app));
+    const path = target ?? index.recommendation?.path;
+    if (index.locked || !path || !index.entries.some((e) => e.path === path)) return false;
+    const note = app.vault.getAbstractFileByPath(path);
+    if (!(note instanceof TFile) || note.extension !== "md") {
+      new Notice("Note unavailable. Check for a moved file or a sync conflict.");
+      return false;
+    }
+    await app.workspace.getLeaf("tab").openFile(note);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 class MapView extends ItemView {
   private camera = graphState();
   private subject = "";
   private key = "";
+  private lastRaw = "";
+  private deadline = 0;
+  private sequence = 0;
   private reading = false;
+  private closed = false;
+  private async navigate(path: string) {
+    if (!(await openNote(this.app, path))) await this.refresh();
+  }
+  private clear() {
+    this.key = "";
+    this.lastRaw = "";
+    this.camera = graphState();
+    this.subject = "";
+    this.contentEl.empty();
+  }
+  async onClose() {
+    this.closed = true;
+    this.sequence++;
+    this.clear();
+  }
   getViewType() {
     return viewType;
   }
@@ -125,39 +153,76 @@ class MapView extends ItemView {
     return "network";
   }
   async onOpen() {
+    this.closed = false;
     this.contentEl.classList.add("learner-map");
     this.registerInterval(
       window.setInterval(() => {
-        if (this.contentEl.isShown()) void this.refresh();
+        if (this.contentEl.isShown() && !this.reading) return this.refresh();
       }, 2500),
     );
     this.registerEvent(
       this.app.metadataCache.on("resolved", () => {
-        this.key = "";
+        this.lastRaw = "";
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => {
+        if (leaf === this.leaf) return this.refresh();
+        else if (!this.contentEl.isShown()) {
+          this.sequence++;
+          this.reading = false;
+          this.key = "";
+          this.lastRaw = "";
+          this.contentEl.empty();
+        }
       }),
     );
     await this.refresh();
   }
   async refresh() {
-    if (this.reading) return;
+    if (this.closed) return;
+    const request = ++this.sequence;
     this.reading = true;
     try {
       const raw = await readMap(this.app);
+      if (this.sequence !== request) return;
+      if (raw === this.lastRaw && Date.now() < this.deadline) return;
       const index = parse(raw);
-      const key = raw + index.entries.map(status).join();
-      if (this.key === key) return;
-      this.render(index);
+      let deadline = Infinity;
+      const now = Date.now();
+      const visible = index.entries.map((e) => {
+        const recall = e.recallAt && Date.parse(e.recallAt);
+        if (recall && recall > now) deadline = Math.min(deadline, recall);
+        return [e, status(e), Object.keys(this.app.metadataCache.resolvedLinks[e.path] ?? {})];
+      });
+      // Revisions also change on unrelated journal writes. Do not interrupt
+      // keyboard focus, scrolling or a drag when the visible map is unchanged.
+      const key = JSON.stringify([
+        index.locked,
+        index.disabled,
+        index.recommendation,
+        index.conflicts,
+        visible,
+      ]);
+      if (this.key !== key) this.render(index);
       this.key = key;
+      this.deadline = deadline;
+      this.lastRaw = raw;
     } catch {
+      if (this.sequence !== request) return;
+      this.clear();
       this.contentEl.setText("Waiting for Learner. Ask T3 to sync your vault or check for a sync conflict.");
-      this.key = "";
     } finally {
-      this.reading = false;
+      if (this.sequence === request) {
+        this.reading = false;
+      }
     }
   }
   render(index: Index) {
     const root = this.contentEl;
-    const focused = (root.ownerDocument.activeElement as HTMLElement | null)?.dataset?.node;
+    const focus = root.ownerDocument.activeElement as HTMLElement | null;
+    const focused = focus && root.contains(focus) ? (focus.dataset.node ?? focus.dataset.control) : undefined;
+    const scroll = root.scrollTop;
     root.empty();
     if (index.locked) {
       this.camera = graphState();
@@ -171,11 +236,16 @@ class MapView extends ItemView {
     }
     const header = root.createDiv("learner-head");
     header.createEl("h2", { text: "Study map" });
+    if (index.conflicts)
+      root.createEl("p", {
+        text: "Some notes have local edits or moved files. Ask T3 to check sync conflicts.",
+      });
     const subjects = new Set(index.entries.map((e) => e.subject));
     if (!subjects.has(this.subject)) this.subject = "";
     if (subjects.size > 1) {
       const select = header.createEl("select", { attr: { "aria-label": "Filter by subject" } });
       for (const s of ["", ...subjects]) select.createEl("option", { text: s || "All subjects", value: s });
+      select.dataset.control = "subjects";
       select.value = this.subject;
       select.onchange = () => {
         this.subject = select.value;
@@ -186,17 +256,21 @@ class MapView extends ItemView {
     }
     const entries = index.entries.filter((e) => !this.subject || e.subject === this.subject);
     if (!entries.length) {
+      if (index.conflicts) return;
       root.createEl("p", { text: "Start a discussion in T3. Your first concept will appear here." });
       return;
     }
     const rec = index.recommendation;
     const selected = entries.find((e) => e.path === rec?.path);
-    const open = (e: Entry) => void openNote(this.app.workspace.getLeaf("tab"), e);
+    const open = (e: Entry) => this.navigate(e.path);
     if (rec && (selected || !this.subject)) {
       const next = root.createDiv("learner-next");
       next.createEl("small", { text: "Next in T3" });
-      if (selected) next.createEl("button", { text: selected.concept }).onclick = () => open(selected);
-      else next.createEl("strong", { text: String(rec.title) });
+      if (selected) {
+        const button = next.createEl("button", { text: selected.concept });
+        button.dataset.control = "recommendation";
+        button.onclick = () => open(selected);
+      } else next.createEl("strong", { text: String(rec.title) });
       next.createEl("p", { text: String(rec.reason) });
     }
     const panel = root.createDiv("learner-plot");
@@ -226,6 +300,7 @@ class MapView extends ItemView {
     const list = root.createDiv("learner-notes");
     for (const e of entries) {
       const row = list.createEl("button", { cls: "learner-row" });
+      row.dataset.control = "row:" + e.path;
       row.onclick = () => open(e);
       const title = row.createSpan({ text: e.concept });
       title.createEl("small", {
@@ -248,9 +323,10 @@ class MapView extends ItemView {
       });
       if (e.unit) row.title = e.unit.checks + " reviewed unit checks · Target " + e.unit.target;
     }
+    root.scrollTop = scroll;
     if (focused)
-      Array.from(panel.querySelectorAll<SVGGElement>("[data-node]"))
-        .find((e) => e.dataset.node === focused)
+      Array.from(root.querySelectorAll<HTMLElement | SVGGElement>("[data-node],[data-control]"))
+        .find((e) => (e.dataset.node ?? e.dataset.control) === focused)
         ?.focus({ preventScroll: true });
   }
 }

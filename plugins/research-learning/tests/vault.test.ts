@@ -135,3 +135,85 @@ test("Checks block the plugin even after restoring an older journal or editing t
   assert.throws(() => sync(home, { revision: 5, task: {} }), /modified externally/);
   assert.ok(fs.existsSync(marker));
 });
+
+test("A background result projected before a pause cannot unpause the map", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-paused-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const s = fresh();
+  act(s, { ...ask, ...a }, now);
+  const snapshot = present(s, now);
+  const { root } = sync(home, snapshot, "on");
+  let paused = false;
+  const delayed = {
+    revision: snapshot.revision,
+    get view() {
+      if (!paused) {
+        paused = true;
+        sync(home, snapshot, "off");
+      }
+      return snapshot.view;
+    },
+  };
+  assert.equal(sync(home, delayed), undefined);
+  assert.ok(paused);
+  assert.ok(fs.existsSync(path.join(root, ".learner/paused")));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, ".learner/index.json"), "utf8")).disabled, true);
+  assert.equal(sync(home, snapshot), undefined);
+});
+
+test("An erase after interrupted initial publication still clears owned content", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-recovery-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const s = fresh();
+  act(s, { ...ask, ...a }, now);
+  act(s, { op: "reply", answer: "PRIVATE" }, now);
+  const root = path.join(home, "Learner");
+  const note = path.join(root, "Ecology/Competition.md");
+  const original = fs.linkSync;
+  const fault = t.mock.method(fs, "linkSync", (from: string, to: string) => {
+    if (to === path.join(root, ".learner/index.json")) throw Error("interrupted");
+    original(from, to);
+  });
+  assert.throws(() => sync(home, present(s, now), "on"), /interrupted/);
+  fault.mock.restore();
+  assert.match(fs.readFileSync(note, "utf8"), /PRIVATE/);
+  fs.appendFileSync(note, "Personal work");
+  act(s, { op: "erase-subject", subject: a.subject, confirm: "ERASE" }, now);
+  s.revision++;
+  sync(home, present(s, now));
+  const text = fs.readFileSync(note, "utf8");
+  assert.doesNotMatch(text, /PRIVATE/);
+  assert.match(text, /Personal work/);
+});
+
+test("Unrelated notes cannot receive a recommendation, links or evidence", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-conflicts-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const root = path.join(home, "Learner");
+  const foreign = path.join(root, "Economics/Competition.md");
+  fs.mkdirSync(path.dirname(foreign), { recursive: true });
+  fs.writeFileSync(foreign, "Not a study note");
+  const s = fresh();
+  act(s, { ...ask, ...a, links: [b] }, now);
+  act(
+    s,
+    {
+      op: "advance",
+      ...b,
+      question: "How do prices change?",
+      topic: "Supply",
+      id: s.dialogue![0]!.id,
+      answer: "Less food.",
+    },
+    now,
+  );
+  const report = sync(home, present(s, now), "on");
+  assert.deepEqual(report.conflicts, ["Economics/Competition.md"]);
+  const data = JSON.parse(fs.readFileSync(path.join(root, ".learner/index.json"), "utf8"));
+  assert.equal(data.recommendation.path, undefined);
+  assert.equal(data.entries.length, 1);
+  assert.deepEqual(data.entries[0].links, []);
+  assert.equal(data.conflicts, 1);
+  assert.equal(fs.readFileSync(foreign, "utf8"), "Not a study note");
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "Ecology/Competition.md"), "utf8"), /\[\[Economics/);
+});

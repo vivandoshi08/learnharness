@@ -40,7 +40,7 @@ export function install(home) {
   if (identity.id !== id) throw Error("Unrecognized local installation.");
   directory(config);
   const plugin = directory(path.join(directory(path.join(config, "plugins")), id));
-  for (const name of ["manifest.json", "styles.css", "main.js"]) {
+  for (const name of ["manifest.json", "styles.css", "main.js", "LICENSE"]) {
     const file = path.join(plugin, name);
     const bytes = fs.readFileSync(path.join(source, name));
     if (regular(file) && fs.readFileSync(file).equals(bytes)) continue;

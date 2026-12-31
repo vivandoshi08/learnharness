@@ -47,3 +47,5 @@ Branch `research-learning/integration`. Code freeze `e2babedd`. See [verificatio
 |T11|Notebook|T8|VERIFIED|Group notes, pan, zoom and keep the camera through refresh|tests/study.mjs synthetic Chrome run|
 |T12|Notes IO, lead|T10|VERIFIED|Opt-in local sync, safe annotations, conflicts, erasure, offline backup and upgrade|tests/notes-io.test.ts, tests/vault.test.ts and CLI rehearsal|
 |T13|Lead|T11–12|IN_REVIEW|Installable desktop map, next-note and check lock|tests/obsidian.mjs passed. Final desktop retest blocked by graphics incident|
+|T14|Lead|T12|VERIFIED|Pause and first-sync interruption preserve ownership and prevent stale writes. Conflicts are isolated.|tests/vault.test.ts|
+|T15|Lead|T13|VERIFIED|Bundled map refresh, guarded navigation, graph updates, recall and shutdown work in memory.|tests/obsidian.mjs|

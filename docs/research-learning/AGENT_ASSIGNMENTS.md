@@ -14,3 +14,6 @@ Editor QA owns the eight temporary-file fixtures. The lead implemented the local
 
 ## M10
 Lead owns concept projection, T3 handoff, launcher sync, Obsidian plugin and release. Subject owns discussion identity and recall. Notebook owns sidebar and graph interaction. Notes IO owns protected vault updates. Review against synthetic profiles before rollout.
+
+## M10.1
+The lead owns fixes and bounded verification. Independent read-only reviews covered the vault writer and map controller. A separate cross-provider review checks publication and navigation boundaries. No desktop processes are part of these checks.

@@ -1,3 +1,7 @@
+# M10.1 · Study map reliability
+
+**In verification** Hardened interrupted sync, pause, collision handling, stale controls, refresh and graph layout. Initial tests passed in memory without a native desktop launch. Current work is serial regression testing, release packaging and file-only upgrade. Native graphics remain unverified. See the previous baseline below.
+
 # M10 · Private vault and study map
 
 **Latest verified source** [69a54ef0](https://github.com/vivandoshi08/learnharness/commit/69a54ef0d1c64a1450040f853448b9f52d743ffe) for the bounded checks in [TEST_MATRIX](TEST_MATRIX.md). Local 0.4.0 file-only installation and backup completed. The journal remained byte-identical during installation. Desktop activation is off. No active build workers.

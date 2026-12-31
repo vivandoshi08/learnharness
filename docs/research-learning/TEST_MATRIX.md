@@ -79,3 +79,9 @@ The [release manifest](release.json) identifies the local ZIP and its source. SH
 - Serial plugin tests passed 158, failed 0, skipped 1 optional Docker test. TypeScript and ESLint passed. A 256 MiB TypeScript process cap was insufficient, and the bounded 512 MiB rerun passed.
 - The synthetic Chrome study run passed grouped navigation, search, graph pan and zoom, focus and camera retention, assessment hiding and draft recovery before the desktop incident.
 - The file-only installer passed a disposable offline profile rehearsal including a simulated upgrade, backup and second-process read. The built plugin passed its isolated command and assessment-lock contract. Final native graphics and packaged Electron runs are unverified. See KNOWN_ISSUES.md.
+
+## 0.4.1
+- Plugin suite ran serially with a 128 MiB test heap. 161 passed, none failed and one optional live Docker journey skipped. TypeScript and ESLint passed separately. ESLint retains the upstream pages-directory warning.
+- `test:obsidian` loads the built plugin using the existing LinkeDOM dependency, a temporary vault and a simulated Obsidian adapter. Assertions cover commands, native link data, two subjects sharing one title, note selection, filter, zoom retention, delayed recall, stale button and graph callbacks, a hidden tab during pause, index corruption and recovery, shutdown during an in-flight read, and distinct positions after replacing a node in a 180-node graph.
+- The watcher's instance check, merging of overlapping refreshes, assessment lock and shutdown were exercised with simulated loopback responses. Independent review found no blocker after the changes. A late older locked response may temporarily hide an unlocked map until the next sync.
+- The final build was not tested in a native desktop process. Keep the incident guard in AGENTS.md in effect.
