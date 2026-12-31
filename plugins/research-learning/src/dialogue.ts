@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { units } from "./curricula.ts";
 import { disclose, field, hash, unit, type Input, type State } from "./engine.ts";
 import { question as singleQuestion } from "./policy.ts";
+import { noteIdentity, conceptId } from "./concepts.ts";
+import { validReference, type Reference } from "./reference.ts";
 import { reviews } from "./review.ts";
 
 type Concept = { subject: string; concept: string };
@@ -17,6 +19,7 @@ export type Turn = {
   concept?: string;
   links?: Concept[];
   summary?: string;
+  reference?: Reference;
   question: string;
   assisted: boolean;
   answer?: string;
@@ -40,6 +43,7 @@ const keys = new Set([
   "concept",
   "links",
   "summary",
+  "reference",
   "question",
   "assisted",
   "answer",
@@ -99,7 +103,10 @@ function sameConcept(prior: Turn, next: Turn) {
   // Allow a legacy, untagged observation to be resolved after updating the tutor.
   return (
     prior.skill === next.skill &&
-    (!prior.concept || (!!next.concept && normalizeLabel(prior.concept) === normalizeLabel(next.concept)))
+    (!prior.concept ||
+      (!!next.concept &&
+        (normalizeLabel(prior.concept) === normalizeLabel(next.concept) ||
+          conceptId(noteIdentity(prior)) === conceptId(noteIdentity(next)))))
   );
 }
 
@@ -204,6 +211,7 @@ export function validDialogue(value: unknown): value is Turn[] {
         Number.isFinite(Date.parse(t.at)) &&
         new Date(t.at).toISOString() === t.at &&
         (t.summary === undefined || (!!t.answer && text(t.summary, 600))) &&
+        (t.reference === undefined || (!!t.answer && validReference(t.reference))) &&
         (t.answeredAt === undefined || (t.answer !== undefined && timestamp(t.answeredAt, t.at))) &&
         (t.feedbackAt === undefined ||
           (t.answer !== undefined && !!t.note && timestamp(t.feedbackAt, t.answeredAt ?? t.at))) &&
@@ -259,6 +267,28 @@ function assist(s: State, turn: Turn, now: string) {
 
 export function dialogue(s: State, c: Input, now: string) {
   const turn = s.dialogue?.at(-1);
+  // Reference material describes a concept. Revising it must never amend
+  // an answer, close a gap, or consume the learner's current question.
+  if (c.op === "formalize") {
+    const target = s.dialogue?.find((t) => t.id === c.id);
+    if (!target?.answer || target.imported) throw Error("Choose an answered local question.");
+    if (
+      !validReference(c.reference) ||
+      Object.keys(c).some((k) => !["op", "revision", "id", "reference"].includes(k))
+    )
+      throw Error("Provide only a valid concept reference and its turn ID.");
+    const key = conceptId(noteIdentity(target));
+    if (s.dialogue!.findLast((t) => !t.imported && t.answer && conceptId(noteIdentity(t)) === key) !== target)
+      throw Error("Choose the latest answered turn for this concept.");
+    target.reference = c.reference;
+    return;
+  }
+  const reference = c.reference;
+  if (
+    reference !== undefined &&
+    ((c.op !== "advance" && c.op !== "reply") || turn?.imported || !validReference(reference))
+  )
+    throw Error("Attach a valid concept reference to a local response.");
   if (
     c.op !== "advance" &&
     c.op !== "ask" &&
@@ -338,6 +368,7 @@ export function dialogue(s: State, c: Input, now: string) {
   if (note) turn.note = note;
   if (gap) turn.gap = gap;
   if (summary) turn.summary = summary;
+  if (reference !== undefined) turn.reference = reference;
   if (typeof c.resolves === "string") turn.resolves = c.resolves;
   turn.answeredAt = now;
   turn.answer = turn.notebook?.endsWith(".md") && typeof c.answer === "string" ? c.answer : answer;

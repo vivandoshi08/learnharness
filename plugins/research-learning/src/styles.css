@@ -647,6 +647,31 @@
   tab-size:4;
   background:var(--rl-surface);
 }
+.rl .rl-note .rl-diagram {
+  background: transparent;
+  padding: 0.5rem 0;
+  color: var(--rl-purple);
+}
+.rl .rl-note .rl-recall {
+  padding-inline-start: 1.45em;
+  list-style: decimal;
+}
+.rl .rl-recall li {
+  padding: 0.25em 0 0.25em 0.25em;
+}
+.rl .rl-recall li::marker {
+  color: var(--rl-muted);
+  font: 14px var(--rl-ui);
+}
+.rl .rl-note .rl-history {
+  border-top: 1px solid var(--rl-line);
+  padding-top: 1rem;
+  margin-top: 2rem;
+}
+.rl .rl-history > summary {
+  color: var(--rl-purple);
+  font: 500 15px/1.6 var(--rl-ui);
+}
 
 .rl .rl-tree [data-note^="concept:"] {
   white-space: normal;

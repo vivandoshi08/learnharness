@@ -36,8 +36,9 @@ jobs:
           npm run build
           npm run package
           npm run test:obsidian
+          node tests/note-client.mjs
           CHROME_PATH="$(command -v google-chrome)" npm run test:study
           docker pull python@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
           LH_RUNNER_LIVE=1 npm run test:runner
           LH_RUNNER_LIVE=1 node --test tests/graduate.test.ts
-          CHROME_PATH="$(command -v google-chrome)" LH_PLUGIN_ZIP=research-learning-0.4.1.zip npm run test:e2e
+          CHROME_PATH="$(command -v google-chrome)" LH_PLUGIN_ZIP=research-learning-0.5.0.zip npm run test:e2e

@@ -29,7 +29,7 @@ export function sync(home, result, mode) {
   }
   if (mode === "restore" && !result.view) throw Error("Finish the active check first.");
   if (!enabled(home) && mode !== "on") return;
-  const { notes, index } = projectNotes(result);
+  const { notes, index, retired } = projectNotes(result);
   const generation =
     result.view &&
     createHash("sha256")
@@ -42,7 +42,7 @@ export function sync(home, result, mode) {
       // so an interrupted write is retried on the next checkpoint.
       fs.writeFileSync(flag(home), "Learner", { mode: 0o600, flag: "wx" });
     }
-    const report = write(notes, index, { generation, restore: mode === "restore" });
+    const report = write(notes, index, { generation, retired, restore: mode === "restore" });
     return { enabled: true, root, locked: index.locked, ...report };
   });
 }

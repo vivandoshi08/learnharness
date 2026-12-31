@@ -73,3 +73,7 @@ T3 coding questions open a private Python file in VS Code on macOS. Save it and 
 ## Math
 
 Use `$x_i$` or `\(x_i\)` inline, and `$$...$$` or `\[...\]` for a separate equation. In Today, type math into Your reasoning to see a preview. Your original text stays editable. For graded numeric questions, enter the number in the answer box and put your LaTeX in Reasoning. Code, unsupported expressions and unfinished delimiters remain plain text. Long equations scroll horizontally. In T3, enable **Settings → Appearance → Render math** on each device.
+
+### Concept references
+
+Learner and the optional Obsidian vault show a reusable reading before personal observations and discussion history. The [T3 protocol](../../docs/research-learning/T3.md#write-a-concept-reference-as-you-teach) covers authoring and revising a reading for any subject. After an upgrade, keep the matching profile backup for rollback. Older releases cannot read the new reference fields.

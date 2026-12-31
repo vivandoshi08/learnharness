@@ -32,3 +32,11 @@ The map refreshes when opened and checks the current index again before opening 
 If an existing file has the same name as a new note, Learner preserves that file and omits it from links and recommendations. Ask T3 to check sync conflicts. For a new name collision, move your unrelated file to another name before the next sync. For a previously synced note that you moved, restore it to its original path. Never overwrite a changed personal file to resolve a conflict.
 
 For maintainers, `npm --prefix plugins/research-learning run package` on a clean checkout builds separate LearnHarness and Learner Companion ZIPs with hashes in the local release manifest. The Obsidian archive contains the plugin files and license only. No vault, profile, editor or account configuration is included. The linked vault still needs a study client to publish updates.
+
+## Reading a concept
+
+Start at the top of the note for the concept, intuition and worked example. Try the recall prompts with the example covered. Follow Related concepts to review a prerequisite. The personal takeaway, open issues, resolved issues and current question come after the reference when available. Expand Discussion history for your exact reasoning and the tutor's comments. Keep annotations below **My notes**. T3 can revise the reading if a step is missing or incorrect.
+
+The first nine numbered ML topics use a shared teaching example with two observations and then a third. The numbers can differ from the original exercise in the history. For other material the tutor saves a complete reading after covering the idea. A discussion without one retains its summary. The notebook does not grade recall or independently observe anyone reading a file. Imported readings are labeled in Learner and stay out of vault sync.
+
+A skipped prompt that was alone on its page gets a closed notice. Older numbered pages that have merged point to the current reading. These updates apply only to unmodified generated regions, preserving paths, bookmarks and personal annotations. They can still appear in the native file list. Learner's map lists active concepts only. When downgrading, restore the matching pre-upgrade profile backup. Older builds cannot validate new reference fields.

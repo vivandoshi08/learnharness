@@ -3,7 +3,7 @@
   "id": "research-learning",
   "name": "Research Learning",
   "icon": "flask-conical",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "minAppVersion": "0.9.3",
   "description": "Plan a study session, test independent reasoning and keep an experiment journal.",
   "main": "main.js",

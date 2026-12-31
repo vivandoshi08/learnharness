@@ -152,16 +152,22 @@ function sync(root, notes, index, ledger, options) {
   }
   // Only change generated related-notes lines, never quoted learner code.
   function mapLinks(body, target) {
+    let fence = "";
     return body
       .split("\n")
-      .map((line) =>
-        line.startsWith("[[")
+      .map((line) => {
+        if (fence) {
+          if (line === fence) fence = "";
+          return line;
+        }
+        fence = line.match(/^(`{3,})(?:text|python)$/)?.[1] ?? "";
+        return line.startsWith("[[")
           ? line.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, name, label) => {
               const dest = target(name + ".md");
               return dest ? "[[" + dest.slice(0, -3) + "|" + label + "]]" : label;
             })
-          : line,
-      )
+          : line;
+      })
       .join("\n");
   }
   const renames = new Map(notes.map((n) => [n.path, canonical(n.path)]).filter(([a, b]) => a !== b));
@@ -185,6 +191,7 @@ function sync(root, notes, index, ledger, options) {
     : Object.keys(files).filter((name) => name !== manifest && !active.has(name));
   const changes = [];
   const staged = [];
+  const retired = new Set();
   function stage(name, prior, full, generated) {
     if (Buffer.byteLength(full) > 32_000_000) throw Error("Vault file exceeds 32 MB.");
     const entry = (files[name] ??= {});
@@ -218,6 +225,40 @@ function sync(root, notes, index, ledger, options) {
         )
       : next;
     stage(name, prior, rendered.full, rendered.generated);
+  }
+  // A closed last question or a merged chapter can retire a path without
+  // erasing a subject. Leave a pointer in the old file for bookmarks and
+  // annotations. Only touch ledger-owned, pristine generated regions.
+  if (options.retired && !state.erasing && options.generation === state.generation) {
+    const redirects = new Map();
+    for (const [former, target] of options.retired) {
+      const destination = target && canonical(target);
+      if (destination && (!active.has(destination) || unavailable.has(destination))) continue;
+      redirects.set(canonical(former), destination);
+    }
+    for (const name of stale) {
+      if (!redirects.has(name)) continue;
+      const file = path.join(root, name);
+      const parent = stat(path.dirname(file));
+      if (!parent) continue;
+      if (!parent.isDirectory()) throw Error("Unsafe vault directory.");
+      const prior = read(file);
+      if (prior.text === undefined) continue;
+      const target = redirects.get(name);
+      const body = target
+        ? "This discussion is now part of the following concept.\n\n[[" +
+          target.slice(0, -3) +
+          "|" +
+          target.split("/")[1].slice(0, -3) +
+          "]]"
+        : "_Skipped. No response needed._";
+      const next = update(prior.text, body, files[name]);
+      if (!next) conflicts.push(name);
+      else {
+        stage(name, prior, next.full, next.generated);
+        retired.add(name);
+      }
+    }
   }
   // Only remove generated content on a confirmed journal erasure. Never
   // delete a note or touch text the learner owns, even when the note is empty.
@@ -254,7 +295,11 @@ function sync(root, notes, index, ledger, options) {
   }
   const final = JSON.stringify(state);
   if (changes.length || final !== before.text) publish(ledger, final, stat(ledger));
-  return { written: changes.filter((c) => c.name !== manifest).length, conflicts, stale };
+  return {
+    written: changes.filter((c) => c.name !== manifest).length,
+    conflicts,
+    stale: stale.filter((name) => !retired.has(name)),
+  };
 }
 
 function validateRequest(notes, index) {

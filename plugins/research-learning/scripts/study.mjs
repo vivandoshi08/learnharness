@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { checkNew, starterHash, fingerprint, prepare, readSource, openEditor } from "./editor.mjs";
+import { concepts } from "../src/concepts.ts";
 import { install } from "./obsidian-local.mjs";
 import { sync } from "./sync.mjs";
 import { acquire, instance, root, home } from "./profile.mjs";
@@ -52,11 +53,12 @@ async function withHost(fn) {
   }
 }
 
-function summary(result, section) {
+function summary(result, section, id) {
   const { revision, view: v, task, active } = result;
   // Keep independent checks isolated in every view, including history and progress.
   if (!v) return { revision, task, active };
   const turns = v.dialogue ?? [];
+  const brief = ({ reference, ...turn }) => turn;
   // During a rolling upgrade, the previous app may still own the profile.
   const { next, active: unit, topic, gaps = [], recallDue } = v.companion ?? {};
   const base = { revision, focus: v.focus, feedback: v.feedback, recovery: v.recovery };
@@ -70,8 +72,28 @@ function summary(result, section) {
         stats: v.stats,
         comparative: v.comparative,
       };
+    case "notes": {
+      const groups = concepts(turns.filter((t) => !t.imported));
+      const project = (g) => ({
+        subject: g.subject,
+        concept: g.concept,
+        id: g.turns.findLast((t) => t.answer)?.id,
+        hasReference: !!g.reference,
+      });
+      if (!id) return { revision, notes: groups.map(project) };
+      const group = groups.find((g) => g.turns.some((t) => t.id === id));
+      if (!group) throw Error("Unknown local note. Read the note list first.");
+      return {
+        revision,
+        ...project(group),
+        reference: group.reference,
+        takeaway: group.takeaway,
+        gaps: group.openGaps.map((t) => t.gap),
+        resolved: group.resolvedGaps.map(({ gap }) => gap.gap),
+      };
+    }
     case "history":
-      return { ...base, dialogue: turns.slice(-20) };
+      return { ...base, dialogue: turns.slice(-20).map(brief) };
     case "evidence":
       return {
         ...base,
@@ -120,7 +142,7 @@ function summary(result, section) {
         milestone: v.milestone,
         minutes: v.minutes,
         policy: v.policy,
-        dialogue: turns.slice(-2),
+        dialogue: turns.slice(-2).map(brief),
         turns: turns.length,
         activities: v.activities,
         due: v.due.length,
@@ -230,7 +252,7 @@ async function main() {
   const out =
     isEditor || ["native-plan", "export", "preview", "cancel"].includes(input.op)
       ? result
-      : summary(result, section);
+      : summary(result, section, input.id);
   if (editor && result.view) {
     const pad = prepare(home, editor.name, editor.starter);
     if (!pad.created)

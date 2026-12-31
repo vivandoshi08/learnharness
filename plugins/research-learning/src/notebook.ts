@@ -1,6 +1,6 @@
 import type { Snapshot } from "./backend.ts";
 import { graphNodes, graphState, type GraphState, type GraphNode } from "./graph.ts";
-import { concepts } from "./concepts.ts";
+import { concepts, type Concept } from "./concepts.ts";
 import { renderProse } from "./math.ts";
 import { overview, renderAnswer } from "./overview.ts";
 
@@ -122,8 +122,18 @@ export function notebook(
   const unitNotes = (key: string) => notes.filter((n) => n.turns.some((t) => t.skill === key));
   const matches = (values: (string | undefined)[], term: string) =>
     values.some((s) => s?.toLowerCase().includes(term));
-  const turnMatches = (t: (typeof notes)[number]["turns"][number], term: string) =>
+  const turnMatches = (t: Concept["turns"][number], term: string) =>
     matches([t.topic, t.question, t.answer, t.note, t.gap, t.summary, t.notebook], term);
+  function noteMatches(note: Concept, term: string) {
+    const ref = note.reference;
+    return (
+      matches([note.subject, note.summary, note.takeaway], term) ||
+      (ref &&
+        (matches([ref.definition, ref.intuition, ...ref.recall], term) ||
+          ref.sections.some((s) => matches([s.title, s.text, s.code, s.diagram], term)))) ||
+      note.turns.some((t) => turnMatches(t, term))
+    );
+  }
   state.tabs = state.tabs.filter((k) => titles.has(k));
   if (!state.tabs.includes(state.tab)) state.tab = "home";
   const label = (key: string) => titles.get(key) ?? "Overview";
@@ -195,7 +205,7 @@ export function notebook(
         results.replaceChildren();
         for (const [id, name] of titles) {
           const n = index.get(id);
-          if (matches([name, n?.subject, n?.summary], term) || n?.turns.some((t) => turnMatches(t, term))) {
+          if (matches([name], term) || (n && noteMatches(n, term))) {
             const b = link(results, id, term);
             if (n) add(b, "span", "rl-subject", n.subject);
           }
@@ -330,16 +340,27 @@ export function notebook(
       add(eyebrow, "span", "", note.subject);
       add(eyebrow, "time", "", date(latest.answeredAt ?? latest.at));
       prose("h1", note.concept);
-      prose("p", note.summary);
-      const gaps = v.companion.gaps.filter((g) => note.turns.some((t) => t.id === g.id));
-      if (gaps.length) {
-        prose("h2", "What to revisit");
-        for (const g of gaps) prose("p", g.gap);
-      }
-      if (latest.answer === undefined && latest.question !== note.summary) {
-        prose("h2", "Open question");
-        prose("p", latest.question);
-      }
+      const ref = note.reference;
+      if (ref) {
+        if (note.importedReference) add(article, "small", "", "Imported reading · Ungraded");
+        prose("p", ref.definition);
+        renderProse(add(add(article, "div", "rl-next"), "p"), ref.intuition);
+        for (const part of ref.sections) {
+          prose("h2", part.title);
+          prose("p", part.text);
+          if (part.diagram) add(article, "pre", "rl-source rl-diagram", part.diagram).tabIndex = 0;
+          if (part.code) {
+            const block = add(article, "pre", "rl-source");
+            block.tabIndex = 0;
+            add(block, "code", "", part.code);
+          }
+        }
+        if (ref.recall.length) {
+          prose("h2", "Try from memory");
+          const prompts = add(article, "ol", "rl-recall");
+          for (const prompt of ref.recall) renderProse(add(prompts, "li"), prompt);
+        }
+      } else prose("p", note.summary);
       const relatives = relatedNotes(note.id);
       const course = v.map.filter((u) => note.turns.some((t) => t.skill === u.id));
       if (relatives.length || course.length) {
@@ -347,12 +368,47 @@ export function notebook(
         for (const ref of relatives) link(article, ref.id);
         for (const u of course) link(article, u.id);
       }
-      prose("h2", "Discussion");
-      add(article, "small", "", "Ungraded · Answers, feedback and earlier attempts");
+      if (ref && note.takeaway) {
+        prose("h2", "From your lesson");
+        prose("p", note.takeaway);
+      }
+      if (note.openGaps.length) {
+        prose("h2", "What to revisit");
+        for (const t of note.openGaps) prose("p", t.gap!);
+      }
+      if (note.resolvedGaps.length) {
+        prose("h2", "Resolved in discussion");
+        for (const { gap, resolution } of note.resolvedGaps) {
+          prose("p", gap.gap!);
+          if (resolution.summary && resolution.summary !== note.takeaway) prose("p", resolution.summary);
+          const target = notes.find((n) => n.turns.some((t) => t.id === resolution.id));
+          if (!target) continue;
+          action(article, "Read your answer · " + date(resolution.answeredAt ?? resolution.at), () => {
+            if (target.id !== state.tab) select(target.id);
+            const entry = center.querySelector<HTMLDetailsElement>(`[data-key="exchange-${resolution.id}"]`);
+            if (!entry) return;
+            const history = entry.closest<HTMLDetailsElement>(".rl-history");
+            if (history) history.open = true;
+            entry.open = true;
+            entry.querySelector("summary")?.focus();
+          });
+        }
+      }
+      if (latest.answer === undefined && (ref || latest.question !== note.summary)) {
+        prose("h2", "Open question");
+        prose("p", latest.question);
+      }
+      const history = ref ? add(article, "details", "rl-history") : null;
+      if (history) {
+        history.dataset.key = "history-" + note.id;
+        add(history, "summary", "", "Discussion history · " + note.turns.length);
+      } else prose("h2", "Discussion");
+      add(history ?? article, "small", "", "Ungraded · Answers, feedback and earlier attempts");
       for (const t of [...note.turns].reverse()) {
-        const entry = add(article, "details", "rl-exchange");
+        const entry = add(history ?? article, "details", "rl-exchange");
         entry.dataset.key = "exchange-" + t.id;
         entry.open = !!term && turnMatches(t, term);
+        if (entry.open && history) history.open = true;
         const head = add(entry, "summary");
         renderProse(head, t.topic);
         add(head, "span", "", t.answer === undefined ? "Open" : date(t.answeredAt ?? t.at));

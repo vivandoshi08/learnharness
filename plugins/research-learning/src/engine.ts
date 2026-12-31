@@ -651,11 +651,12 @@ export function act(s: State, c: Input, now: string) {
   }
   const id = field(c, "id", 512);
   const u = unit(s.focus);
-  s.feedback = "";
+  if (op !== "formalize") s.feedback = "";
   switch (op) {
     case "ask":
     case "reply":
     case "attach-file":
+    case "formalize":
     case "advance":
     case "assist":
     case "close-question":
