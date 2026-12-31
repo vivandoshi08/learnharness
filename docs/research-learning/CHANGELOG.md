@@ -29,3 +29,6 @@ Subject-aware discussions, concept-level notebook, interactive graphs, local vau
 
 ## 0.4.1
 Check the latest vault index on each map action. Prevent a delayed save from reactivating a paused vault. Preserve user-owned files during conflict and recovery. Distinguish same-named concepts by subject. Ship separate version-matched host and Obsidian archives.
+
+## 0.5.0
+Added standalone reference readings to Learner and the local Obsidian vault. Added T3 list, scoped read and formalize operations, worked ML examples, searchable diagrams and math, separate open and resolved gaps, protected legacy redirects and closure notices.

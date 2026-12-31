@@ -49,3 +49,6 @@ Branch `research-learning/integration`. Code freeze `e2babedd`. See [verificatio
 |T13|Lead|T11–12|IN_REVIEW|Installable desktop map, next-note and check lock|tests/obsidian.mjs passed. Final desktop retest blocked by graphics incident|
 |T14|Lead|T12|VERIFIED|Pause and first-sync interruption preserve ownership and prevent stale writes. Conflicts are isolated.|tests/vault.test.ts|
 |T15|Lead|T13|VERIFIED|Bundled map refresh, guarded navigation, graph updates, recall and shutdown work in memory.|tests/obsidian.mjs|
+|T16|Dialogue|T5|VERIFIED|Attach, revise and restore structured readings on answered turns only, without grades or changing a pending question|tests/reference-dialogue.test.ts, tests/note-client.mjs|
+|T17|Notebook, content|T11,T16|VERIFIED|Read definitions, derivations, worked examples, recall and separate observation states for nine introductory topics|src/ml-notes.ts, tests/reference-notes.test.ts, synthetic in-memory UI|
+|T18|Lead|T12,T16|VERIFIED|Retire old pending prompts and merged names without dropping annotations or replacing edited content|tests/reference-notes.test.ts, tests/note-client.mjs|

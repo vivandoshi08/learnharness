@@ -17,3 +17,6 @@ Lead owns concept projection, T3 handoff, launcher sync, Obsidian plugin and rel
 
 ## M10.1
 The lead owns fixes and bounded verification. Independent read-only reviews covered the vault writer and map controller. A separate cross-provider review checks publication and navigation boundaries. No desktop processes are part of these checks.
+
+## M11
+The content contributor wrote and checked nine connected synthetic examples. Dialogue implemented reference validation at the turn boundary, storage and import fixtures. Notebook implemented and exercised the reading surface in memory. The lead owns the shared reference schema, projection, vault and T3 integration, regression tests and rollout. Independent review flagged retirement collisions, protocol omissions and the need to separate reading from help and grading. The release includes follow-up tests and tutor instructions.

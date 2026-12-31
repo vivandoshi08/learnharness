@@ -1,3 +1,11 @@
+# M11 · Standalone concept readings
+
+**Latest verified source** [9e3db978](https://github.com/vivandoshi08/learnharness/commit/9e3db9783caaa3a2b58369450bf42baef039707e), [0.5.0 packages](release.json). T16–18 verified within the bounded test scope. The dedicated local installation and vault have been upgraded, with backups. Journal bytes and text outside generated regions were preserved. The running app serves the updated plugin. Refresh an already open Learner tab once.
+
+**Current status** Nine introductory readings, arbitrary-subject T3 authoring and revision, note search, separated observations and retirement of skipped prompts are integrated. No active implementation streams. Typecheck, lint, 170 tests, offline client rehearsal and bounded map checks passed. One live Docker test skipped. No failures in executed checks.
+
+**Decisions and next steps** Preserve old bookmarks and annotations with redirects. Use [the teaching protocol](T3.md#write-a-concept-reference-as-you-teach) for the next completed concept. No passive chat ingestion. Restore the paired backup before downgrading. Desktop graphics retesting remains blocked here. Live provider and isolated Docker checks were outside this change. A long-lived event subscription can delay server shutdown. See [known issues](KNOWN_ISSUES.md).
+
 # M10.1 · Study map reliability
 
 **Verified source** [ca14f9c2](https://github.com/vivandoshi08/learnharness/commit/ca14f9c2c7458a276cd6209a488d4984c5a82b0b) for the bounded checks. [Package checksums](release.json) cover the LearnHarness plugin and Learner Companion 0.4.1.

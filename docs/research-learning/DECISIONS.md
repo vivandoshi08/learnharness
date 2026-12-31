@@ -16,3 +16,6 @@ The learner approved a companion view with the original exercises available. We 
 
 ## M10
 Use an opt-in linked Markdown projection of public local discussions. Keep the journal authoritative, preserve personal annotations and avoid desktop or provider dependencies for T3. Restrict grades to explicit authored units. Share graph navigation between the built-in notebook and an optional Obsidian view. Desktop launch was removed after a graphics helper exhausted memory in an isolated test.
+
+## Standalone concept notes
+The tutor writes a complete reusable reading when an idea is covered. An explicit observation is a separate field. The latest local reference takes precedence, and only a later linked learner response closes an observation. A note has no grading authority. The initial nine authored readings use shared synthetic observations for continuity. Other subjects receive the same structured reference via T3. Keep old generated pages as pointers or closed notices to avoid destroying bookmarks and annotations. Imported readings remain local to the app. No automatic chat scan, auxiliary model or publication.

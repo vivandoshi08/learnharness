@@ -22,3 +22,6 @@ Close the study tabs before stopping the dedicated server. The pinned production
 ## Native desktop verification
 
 A graphics helper from an isolated Obsidian automation run consumed excessive memory during a screenshot retry on macOS. The machine required a forced reset. The first synthetic map rendered, but a complete desktop session on the final build remains unverified. The installer now only writes vault files. Activation and opening the map are manual. Never retry that desktop test here. The contract test exercises the bundled commands and safety gates without Electron. See [vault limits](OBSIDIAN.md).
+
+### Concept readings and local restart
+T3 must use the current project protocol to author readings in new subjects. The client stores the teaching material explicitly. It cannot tell whether someone read an exported note while working. Treat discussion as ungraded. Keep paired backups when changing versions. On the local Next launcher, an open browser event stream can hold a shutdown after the listener closes. Save any edits and close the Learner tab before planned maintenance. Check the writer lease before restarting. Never start two writers. Next also emits its existing standalone output warning on startup.
